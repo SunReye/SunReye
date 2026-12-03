@@ -174,22 +174,40 @@ class Drawing implements ChosenMode {
 
   /** A typed wall sets its end; a typed depth stands the building, on the pointer's side. */
   type(values: readonly number[], desk: Desk): void {
-    const [from, to] = this.#clicks;
-    const at = this.#pointed?.at.place;
-    const exact = at && fieldsOf(this.#clicks, at).map(({ value }) => value);
+    const step = this.#clicks.length;
 
-    if (from !== undefined && to === undefined && values.length === 2) {
-      const end = typedEnd(from, values, exact);
-
-      if (end !== undefined) this.#clicks = [from, end];
-    } else if (from !== undefined && to !== undefined && values.length === 1) {
-      const depth = exactly(values[0] ?? NaN, exact?.[0], UNTOUCHED.metres);
-      const side = at && depthAt(from, to, at) < 0 ? -1 : 1;
-
-      if (depth > 0) this.#build(depth * side, desk);
-    }
+    if (step === 1 && values.length === 2) this.#typedWall(values);
+    else if (step === 2 && values.length === 1) this.#typedDepth(values[0] ?? NaN, desk);
 
     this.#refresh();
+  }
+
+  /** The step's values as exact as the pointer gives them; none without a pointer. */
+  #exact(): readonly number[] | undefined {
+    const at = this.#pointed?.at.place;
+
+    return at && fieldsOf(this.#clicks, at).map(({ value }) => value);
+  }
+
+  #typedWall(values: readonly number[]): void {
+    const [from] = this.#clicks;
+    const end = from && typedEnd(from, values, this.#exact());
+
+    if (from !== undefined && end !== undefined) this.#clicks = [from, end];
+  }
+
+  #typedDepth(typed: number, desk: Desk): void {
+    const depth = exactly(typed, this.#exact()?.[0], UNTOUCHED.metres);
+
+    if (depth > 0) this.#build(depth * this.#side(), desk);
+  }
+
+  /** The side of the wall the pointer is on: that of `square`, or the other. */
+  #side(): number {
+    const [from, to] = this.#clicks;
+    const at = this.#pointed?.at.place;
+
+    return from && to && at && depthAt(from, to, at) < 0 ? -1 : 1;
   }
 
   /** A release ends the press: a click where it is let go on the ground. */
