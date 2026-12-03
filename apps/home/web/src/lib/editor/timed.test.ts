@@ -23,7 +23,7 @@ function core(viewer: boolean) {
   return asked;
 }
 
-test("the admin is lent the place, the zone, a production reader and the corrections", async () => {
+test("the admin is lent the place, the zone, a production reader, the stored weather and the corrections", async () => {
   const from = core(false);
   const lent = lentOf(from, await timeOf(from), { problem: "layout.none" }, {});
 
@@ -34,9 +34,11 @@ test("the admin is lent the place, the zone, a production reader and the correct
   });
   // No layout yet: the reader answers no string, which runs the clear sky.
   expect(await lent.production?.("2026-06-20", "measured")).toEqual([]);
+  // The builder's stored weather (ADR 23): nothing stored is clear and dry.
+  expect((await lent.weather?.(0, 1))?.(0)).toMatchObject({ code: null, cloud: null });
 });
 
-test("a viewer, refused the place, is lent no place and no production", async () => {
+test("a viewer, refused the place, is lent no place, no production and no weather", async () => {
   const from = core(true);
   const lent = lentOf(from, await timeOf(from), { problem: "layout.none" }, {});
 

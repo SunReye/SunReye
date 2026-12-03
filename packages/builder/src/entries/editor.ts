@@ -24,7 +24,7 @@ export type { PlantDevice } from "../editor/equipment-adding.ts";
 
 export type { MapFeed, MapNote } from "../maps/sight.ts";
 
-export type { Place, Production } from "../editor/time.ts";
+export type { Place, Production, StoredWeather } from "../editor/time.ts";
 
 export type { StringDay } from "../editor/production.ts";
 
