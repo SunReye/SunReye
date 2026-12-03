@@ -1,7 +1,7 @@
-// The Strings level (#959, #960, #989): each inverter's inputs, an input without a string saying so,
-// a string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
-// the modules in no string counted and selected, a face or rack field holding some auto-strung; the
-// AC circuits beside them (#972), and the limits they are over (#973). The controller's own cases
+// The Strings level (#959, #960, #989, #1027): each string under its inverter input with colour,
+// count and cold voltage, a string on no input under "Ohne Eingang"; a row selects its string and
+// nothing unfolds (the modules in no string are `StringsUnwired.svelte.test.ts`); the AC circuits
+// beside them (#972), and the limits they are over (#973). The controller's own cases
 // are `strings.test.ts` and `wire-steps.test.ts`.
 import "../../app.css";
 import { expect, onTestFinished, test } from "vitest";
@@ -24,6 +24,7 @@ const SOUTH = {
     loss: 0,
     count: 16,
     modules: [],
+    coldVoltage: 612.4,
   },
 } as const;
 
@@ -77,53 +78,32 @@ function rendered(wiring: Wiring) {
   return { entered, selected, acted, shown };
 }
 
-test("each input lists its strings or says it has none, and a string on no input lists apart", async () => {
+test("each input holding strings lists them under its inverter, with colour, count and cold voltage, and a string on no input apart", async () => {
   const { entered, shown } = rendered(WIRING);
 
   await shown;
-  await expect.element(page.getByRole("heading", { name: "Eingang 1" })).toBeVisible();
-  await expect.element(page.getByText("Kein String")).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Deye · Eingang 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Süd 16 · 612 V" })).toBeVisible();
+  // An input with no string takes no room.
+  await expect
+    .element(page.getByRole("heading", { name: "Deye · Eingang 2" }))
+    .not.toBeInTheDocument();
   await expect.element(page.getByRole("heading", { name: "Ohne Eingang" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Süd 16 Module" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Neu", exact: true })).toBeVisible();
   expect(entered).toEqual([]);
 });
 
-test("a string is added, its row clicked picks it, and picked it shows its values and is deleted", async () => {
-  const { entered, selected, shown } = rendered({ ...WIRING, picked: 4 });
+test("a string's row selects it and nothing unfolds; no button adds a string", async () => {
+  const { selected, shown } = rendered({ ...WIRING, picked: 3 });
 
   await shown;
-  await page.getByRole("button", { name: "String hinzufügen" }).click();
-  await page.getByRole("button", { name: "Süd 16 Module" }).click();
-  await expect
-    .element(page.getByRole("button", { name: "Neu", exact: true }))
-    .toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Neu löschen" }).click();
+  await page.getByRole("button", { name: "Süd 16 · 612 V" }).click();
 
   expect(selected).toEqual([3]);
-  expect(entered).toEqual([{ addString: "String 3" }, { deleteString: 4 }]);
-});
-
-test("the last row counts the modules in no string and selects them, and a face or rack field holding some is auto-strung", async () => {
-  const { acted, shown } = rendered({
-    ...WIRING,
-    unwired: [15, 16, 17],
-    unwiredFaces: [
-      { on: 11, number: 1, modules: 3 },
-      { on: 13, rackField: true, number: 2, modules: 2 },
-    ],
-  });
-
-  await shown;
-  await page.getByRole("button", { name: "3 Module ohne String" }).click();
-  await page
-    .getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" })
-    .click();
-
-  await page
-    .getByRole("button", { name: "Aufständerung 2 automatisch verdrahten (2 Module)" })
-    .click();
-
-  expect(acted).toEqual(["wire.unwired", "wire.auto.11", "wire.auto.13"]);
+  await expect.element(page.getByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "String hinzufügen" }))
+    .not.toBeInTheDocument();
 });
 
 const OVER = {

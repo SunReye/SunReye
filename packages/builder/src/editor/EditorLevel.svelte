@@ -70,5 +70,12 @@
   <EditorEquipment offered={view.equipment} {onact} />
 {/if}
 {#if view.level === "strings" && view.wiring !== undefined}
-  <EditorStrings wiring={view.wiring} warnings={view.warnings} {onact} {onenter} {onselect} />
+  <EditorStrings
+    wiring={view.wiring}
+    warnings={view.warnings}
+    {onact}
+    {onenter}
+    {onselect}
+    {onhover}
+  />
 {/if}

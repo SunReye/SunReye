@@ -139,6 +139,8 @@ export function objectWords({ kind, values }: Pick<Inspected, "kind" | "values">
 
   if (values?.kind === "obstacle") return OBSTACLE_WORDS[values.obstacle.kind]();
 
+  if (values?.kind === "string") return values.name;
+
   return values?.kind === "opening" ? OPENING_WORDS[values.opening]() : kindWords(kind);
 }
 

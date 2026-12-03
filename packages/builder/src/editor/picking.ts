@@ -80,7 +80,10 @@ export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): re
   if (reading === undefined) return [];
 
   const modules = [...reading.derived].flatMap(([id, value]) =>
-    value.kind === "module" && (ids.includes(id) || ids.includes(value.field)) ? [id] : [],
+    value.kind === "module" &&
+    (ids.includes(id) || ids.includes(value.field) || ids.includes(value.string ?? -1))
+      ? [id]
+      : [],
   );
 
   return [...reading.meshes.keys(), ...modules].toSorted((a, b) => a - b);
@@ -166,12 +169,16 @@ function related(value: Derived): readonly Id[] {
   return value.kind === "acCircuit" ? value.microInverters : [];
 }
 
+/** `related`, and a string's modules, which a string selected outlines (#1027). */
+const wholeOf = (value: Derived): readonly Id[] =>
+  value.kind === "string" ? value.modules : related(value);
+
 /** `reading` with what a label of its objects says of others, as `engine` reads them: a module's
  * label names its string or circuit and its place in the wiring order, a device's its type and
  * modules, a circuit's its micro-inverters and their types. Three steps reach the farthest, a
  * circuit's micro-inverters' types. */
 function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
-  return [0, 1, 2].reduce((read) => withRead(engine, read, related), reading);
+  return [0, 1, 2].reduce((read) => withRead(engine, read, wholeOf), reading);
 }
 
 /** What `engine` reads of `ids` and of their modules' strings; none for none, or refused. */

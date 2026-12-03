@@ -13,6 +13,7 @@
     label,
     fact,
     icon,
+    dot,
     nested = false,
     marked = false,
     opens = false,
@@ -23,6 +24,8 @@
     fact?: string | undefined;
     /** Top-level rows only. */
     icon?: Component<{ class?: string }> | undefined;
+    /** A colour dot in the icon's place: a string's colour. */
+    dot?: string | undefined;
     /** It stands under a row above it. */
     nested?: boolean;
     /** Its object is the one selected. */
@@ -57,7 +60,9 @@
     onhover(false);
   }}
 >
-  {#if icon !== undefined}
+  {#if dot !== undefined}
+    <span class="size-2.5 shrink-0 rounded-full" style:background={dot}></span>
+  {:else if icon !== undefined}
     {@const Icon = icon}
     <Icon class="size-4 shrink-0 text-muted-foreground" />
   {/if}

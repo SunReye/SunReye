@@ -118,6 +118,7 @@ const LISTED = new Set<string>([
   "carPlace",
   "fence",
   "moduleField",
+  "string",
   ...EQUIPMENT_KINDS,
 ]);
 
@@ -184,6 +185,12 @@ export class Listing {
     }
 
     return this.#rows;
+  }
+
+  /** Back from a page: nothing selected, no string picked. */
+  back(): void {
+    this.#picks.take([]);
+    this.stringing.release();
   }
 
   /** Outlines the object of the row `id` a pointer is over, or none. */

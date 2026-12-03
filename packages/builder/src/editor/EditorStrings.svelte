@@ -1,22 +1,19 @@
 <!--
-  The Strings level (ADR 34, ADR 35 *The Strings group*, #959, #960): each inverter, under it each
-  MPPT input with its learned correction (#1003), under each its strings with colour and module
-  count, an input without a string saying so; strings on no input under "Ohne Eingang". It is the layout form: the string picked
-  shows its values, each set as one undo step, and Wire offers it first. A scene-wired string's
-  count, plane and type are its modules'. Its last rows count the modules in no string and select
-  them, and the rest of its foot is EditorUnwired's. The AC circuits follow (#972).
+  The Strings level (ADR 35 *The Strings level*, amended 2026-12-02, #959, #960, #1027): each
+  string under its inverter input, with its colour, its module count and its cold open-circuit
+  voltage; strings on no input under "Ohne Eingang". A row selects its string, whose page opens:
+  nothing unfolds in the list. Then the modules in no string by roof face, with auto-stringing
+  (EditorUnwired), and the AC circuits (#972).
 -->
 <script lang="ts">
-  import { Button } from "@sunreye/ui/button";
-  import Plus from "@lucide/svelte/icons/plus";
   import { m } from "../paraglide/messages.js";
   import type { Action, Entry, View } from "./editor.ts";
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
   import EditorCircuits from "./EditorCircuits.svelte";
-  import EditorCorrection from "./EditorCorrection.svelte";
-  import EditorStringForm from "./EditorStringForm.svelte";
+  import EditorListRow from "./EditorListRow.svelte";
   import EditorUnwired from "./EditorUnwired.svelte";
+  import { shownNumber } from "./numbers.ts";
 
   let {
     wiring,
@@ -24,79 +21,68 @@
     onact,
     onenter,
     onselect,
+    onhover = () => {},
   }: {
     wiring: Wiring;
     /** The last step's warnings: a string's stand under its row. */
     warnings?: View["warnings"];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
-    /** A string's row clicked: it is picked, or let go. */
+    /** A string's row clicked: it is selected and its page opens. */
     onselect: (id: StringRow["id"]) => void;
+    /** The pointer is over a string's row, or off it. */
+    onhover?: (id: StringRow["id"] | undefined) => void;
   } = $props();
+
+  /** Its module count and cold open-circuit voltage, each where known. */
+  function factOf({ count, values }: StringRow): string | undefined {
+    if (count === undefined || values.coldVoltage === undefined) return count?.toString();
+
+    return m.editor_strings_fact({ count, volts: shownNumber(values.coldVoltage, 0) });
+  }
+
+  /** The inputs that hold a string or are over a limit: an empty input takes no room. */
+  const inputs = $derived(
+    wiring.inverters.flatMap(({ name, inputs: all }) =>
+      all.flatMap((input) =>
+        input.strings.length > 0 || input.checks !== undefined ? [{ name, ...input }] : [],
+      ),
+    ),
+  );
 </script>
 
 {#snippet row(string: StringRow)}
-  <div class="flex flex-col">
-    <Button
-      variant="ghost"
-      size="sm"
-      class="justify-start gap-2"
-      aria-expanded={wiring.picked === string.id}
-      onclick={() => {
-        onselect(string.id);
-      }}
-    >
-      <span class="size-3 shrink-0 rounded-full" style:background={string.colour}></span>
-      <span class="truncate">{string.values.name}</span>
-      {#if string.count !== undefined}
-        <span class="ml-auto text-muted-foreground tabular-nums">
-          {m.editor_string_modules({ count: string.count })}
-        </span>
-      {/if}
-    </Button>
-    <EditorChecks checks={string.checks} {wiring} {warnings} about={[string.id]} />
-    {#if wiring.picked === string.id}
-      <EditorStringForm {string} {wiring} {onenter} />
-    {/if}
+  <EditorListRow
+    label={string.values.name}
+    fact={factOf(string)}
+    dot={string.colour}
+    marked={wiring.picked === string.id}
+    onclick={() => {
+      onselect(string.id);
+    }}
+    onhover={(over) => {
+      onhover(over ? string.id : undefined);
+    }}
+  />
+  <EditorChecks checks={string.checks} {wiring} {warnings} about={[string.id]} />
+{/snippet}
+
+{#snippet group(title: string, strings: readonly StringRow[], checks?: StringRow["checks"])}
+  <div class="flex flex-col gap-0.5" role="group" aria-label={title}>
+    <h3 class="px-3 pt-1 pb-1 text-xs font-medium text-muted-foreground">{title}</h3>
+    <EditorChecks {checks} {wiring} />
+    {#each strings as string (string.id)}
+      {@render row(string)}
+    {/each}
   </div>
 {/snippet}
 
-<section class="flex flex-col gap-2" aria-label={m.editor_strings()}>
-  <Button
-    variant="outline"
-    size="sm"
-    class="justify-start"
-    onclick={() => {
-      onenter({ addString: m.editor_string_named({ number: wiring.strings.length + 1 }) });
-    }}
-  >
-    <Plus />
-    {m.editor_strings_add()}
-  </Button>
-  {#each wiring.inverters as inverter (inverter.device)}
-    <div class="flex flex-col gap-1">
-      <h3 class="px-1 text-sm font-medium">{inverter.name}</h3>
-      {#each inverter.inputs as { input, strings, checks, correction } (input)}
-        <div class="flex flex-col pl-3" role="group" aria-label={m.editor_strings_input({ input })}>
-          <h4 class="px-1 text-xs text-muted-foreground">{m.editor_strings_input({ input })}</h4>
-          <EditorCorrection {correction} />
-          <EditorChecks {checks} {wiring} />
-          {#each strings as string (string.id)}
-            {@render row(string)}
-          {:else}
-            <p class="px-1 pl-3 text-sm text-muted-foreground">{m.editor_strings_input_empty()}</p>
-          {/each}
-        </div>
-      {/each}
-    </div>
+<section class="flex flex-col gap-3" aria-label={m.editor_strings()}>
+  {#each inputs as { name, input, strings, checks } (`${name}:${input}`)}
+    {@render group(m.editor_strings_input({ inverter: name, input }), strings, checks)}
   {/each}
   {#if wiring.onNoInput.length > 0}
-    <div class="flex flex-col gap-1">
-      <h3 class="px-1 text-sm font-medium">{m.editor_strings_on_no_input()}</h3>
-      {#each wiring.onNoInput as string (string.id)}
-        {@render row(string)}
-      {/each}
-    </div>
+    {@render group(m.editor_strings_on_no_input(), wiring.onNoInput)}
   {/if}
   <EditorUnwired {wiring} {onact} />
 </section>

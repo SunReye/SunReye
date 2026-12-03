@@ -97,7 +97,9 @@ test("in Select a list's header says how many, and a page's its facts", () => {
 
 /** The actions a plus menu offers. */
 const offered = (view: Parameters<typeof plusOf>[0]): string[] =>
-  plusOf(view).flatMap(({ items }) => items.map(({ action }) => action));
+  plusOf(view).flatMap(({ items }) =>
+    items.map((add) => ("action" in add ? add.action : add.label)),
+  );
 
 test("in Select the plus menus offer a level's own adds, a building's wall adds and a roof face's", () => {
   const { editor } = bench(twoHouses());

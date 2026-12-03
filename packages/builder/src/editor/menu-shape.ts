@@ -56,6 +56,8 @@ function sizeFacts(values: Derived): string | undefined {
 /** The one line of facts under a menu's title: what the engine answers of the object, none where
  * a kind has nothing to say here. */
 export function factsOf(values?: Derived): string | undefined {
+  if (values?.kind === "string") return m.editor_string_modules({ count: values.modules.length });
+
   return values === undefined ? undefined : (roofFacts(values) ?? sizeFacts(values));
 }
 

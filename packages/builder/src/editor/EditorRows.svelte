@@ -29,7 +29,7 @@
 
 {#if empty !== undefined}
   <EditorEmpty {empty} {onact} />
-{:else}
+{:else if view.level !== "strings"}
   <EditorList
     {rows}
     warnings={view.warnings}

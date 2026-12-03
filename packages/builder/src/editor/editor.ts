@@ -185,10 +185,10 @@ export class Editor {
   }
 
   /** A menu item (to its owner's level first), button or key: one not offered does nothing. */
-  act(action: Action, chosen?: "menu"): void {
+  act(action: Action, chosen?: "menu" | "next"): void {
     const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
 
-    if (menu !== undefined) this.#parts.surfaces.toOwner(action);
+    this.#parts.surfaces.toOwner(action, chosen);
 
     if (this.#parts.drag.running || !offered(action, this.#modes, this.#parts)) return;
 

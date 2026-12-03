@@ -122,7 +122,7 @@
   >
     {#snippet children(shown)}
       {@const at = shown === key ? current : (seen.get(shown) ?? current)}
-      <EditorPageHead view={at.view} kinded={at.kinded} onback={back} {onact} {onmenu} />
+      <EditorPageHead view={at.view} kinded={at.kinded} onback={back} {onact} {onenter} {onmenu} />
       <EditorPage
         view={at.view}
         kinded={at.kinded}
