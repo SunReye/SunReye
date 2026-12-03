@@ -22,7 +22,7 @@ pub(super) fn png(side: u32, colour: u8) -> Vec<u8> {
 }
 
 /// The zlib stream of `rows` rows of `side` texels, each led by filter type 0.
-fn inflating(side: u32, rows: u32, colour: u8) -> Vec<u8> {
+pub(super) fn inflating(side: u32, rows: u32, colour: u8) -> Vec<u8> {
     let channels = if colour == 2 { 3 } else { 1 };
     let mut raw = Vec::new();
 
@@ -39,7 +39,7 @@ fn inflating(side: u32, rows: u32, colour: u8) -> Vec<u8> {
 
 /// A PNG with the header `side` and `colour` name, `extra` chunks (a type and its data) after
 /// it, and `idat` as its image data; every checksum right.
-fn png_of(side: u32, colour: u8, extra: &[(&[u8; 4], &[u8])], idat: &[u8]) -> Vec<u8> {
+pub(super) fn png_of(side: u32, colour: u8, extra: &[(&[u8; 4], &[u8])], idat: &[u8]) -> Vec<u8> {
     let chunk = |kind: &[u8; 4], data: &[u8]| {
         let mut crc = flate2::Crc::new();
 

@@ -348,9 +348,10 @@ fn pack(out: File, store: &Path, cars: &Path) -> io::Result<u64> {
 }
 
 /// A file of the `cars` directory a backup carries: a car body, its SHA-256 in lowercase hex and
-/// `.glb`, or a scene's occlusion bake, its key in lowercase hex and `.scene.png` (ADR 35).
+/// `.glb`; a scene's occlusion bake, its key in lowercase hex and `.scene.png`; or a body's,
+/// its id and `.body.png` (ADR 35).
 fn body(name: &str) -> bool {
-    [".glb", crate::bakes::SUFFIX]
+    [".glb", crate::bakes::SUFFIX, crate::bakes::BODY_SUFFIX]
         .iter()
         .filter_map(|suffix| name.strip_suffix(suffix))
         .any(|id| id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))

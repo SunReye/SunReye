@@ -43,6 +43,7 @@ mod access;
 mod backup;
 mod bakes;
 mod balance;
+mod body_bakes;
 mod cars;
 mod corrections;
 mod deadbands;

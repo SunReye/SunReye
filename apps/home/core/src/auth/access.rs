@@ -60,6 +60,9 @@ const ROUTES: &[(Method, &str, Access)] = &[
     // The scene's occlusion bake, which viewers download and the admin's browser uploads (ADR 35).
     (Method::GET, "/api/v1/occlusion-bakes/{key}", Read),
     (Method::PUT, "/api/v1/occlusion-bakes/{key}", Admin),
+    // A car body's own, which its uploading browser bakes (ADR 35 *Cars*).
+    (Method::GET, "/api/v1/car-bodies/{id}/occlusion-bake", Read),
+    (Method::PUT, "/api/v1/car-bodies/{id}/occlusion-bake", Admin),
     (Method::PUT, "/api/v1/layout", Admin),
     (Method::POST, "/api/v1/module-types", Admin),
     // The admin copies a module type from it (ADR 17).

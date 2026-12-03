@@ -561,7 +561,8 @@ pub enum Code {
     /// or over a roof item or another module (ADR 31).
     #[serde(rename = "layout.module-place")]
     LayoutModulePlace,
-    /// An occlusion bake that is no 8-bit grey PNG of 1024 by 1024 (ADR 35).
+    /// An occlusion bake that is no 8-bit grey PNG of its size: a scene's 1024 by 1024, a car
+    /// body's 512 by 512 (ADR 35).
     #[serde(rename = "bake.file")]
     BakeFile,
     /// An uploaded occlusion bake past 4 MB.
