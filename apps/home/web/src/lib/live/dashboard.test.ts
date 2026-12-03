@@ -4,6 +4,7 @@ import { connect } from "../api/core.ts";
 import { problem, scripted } from "../api/core.harness.ts";
 import {
   bakeReader,
+  bodyBakeReader,
   bodyReader,
   connectedLoadpoints,
   dashboard,
@@ -93,5 +94,16 @@ test("the bake reader hands the core's bytes for a key, and none where the core 
   const stored = await read("ab".repeat(32));
 
   expect(stored && new Uint8Array(stored)).toEqual(new Uint8Array([4, 5]));
+  expect(await read("cd".repeat(32))).toBeUndefined();
+});
+
+test("a car body's bake reader hands the core's bytes for an id, and none where it has none", async () => {
+  const read = bodyBakeReader(
+    connect(scripted(new Response(new Uint8Array([6])), problem(404, "bake.none"))),
+  );
+
+  const stored = await read("ab".repeat(32));
+
+  expect(stored && new Uint8Array(stored)).toEqual(new Uint8Array([6]));
   expect(await read("cd".repeat(32))).toBeUndefined();
 });

@@ -24,6 +24,7 @@
     connected,
     body,
     bake,
+    bodyBake,
     top,
     onselect,
   }: {
@@ -39,6 +40,8 @@
     body: (id: string) => Promise<ArrayBuffer | undefined>;
     /** Reads the scene's occlusion bake by its key (ADR 35). */
     bake?: ((key: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
+    bodyBake?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
     load: SceneLoad;
     /** Pixels at the top the chips leave free: the hero's headline. */
     top: number;
@@ -83,6 +86,7 @@
       {connected}
       {body}
       {bake}
+      {bodyBake}
       {flows}
       {facts}
       {top}
