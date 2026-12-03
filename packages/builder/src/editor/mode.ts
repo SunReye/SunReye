@@ -41,11 +41,11 @@ export interface Pointed extends PointerInput {
 
 /** What a mode shows beside the model. */
 export interface Shown {
-  /** Rectangle's first corner and where the pointer is, each x and z, until the second click. */
-  readonly rectangle?: {
-    readonly from: readonly [number, number];
-    readonly to: readonly [number, number];
-  };
+  /** Gebäude zeichnen's outline on the ground, each corner x and z: the wall to the pointer, then
+   * the rectangle to the depth under it. */
+  readonly rectangle?: { readonly corners: readonly (readonly [number, number])[] };
+  /** What a drawing tool's next click sets, said in the status line (ADR 31). */
+  readonly waits?: Waits;
   /** Select's box while a Shift-drag draws it. */
   readonly box?: Box;
   /** The value box beside the pointer: a drag's values, and where typed ones go. */
@@ -92,6 +92,9 @@ export interface Shown {
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
+
+/** What Gebäude zeichnen's next click sets: its first corner, the wall's end, the depth. */
+export type Waits = "corner" | "wall" | "depth";
 
 /** What a Wire drag's chip says: how many the string or circuit would hold, a string's cold
  * open-circuit voltage against its inverter's maximum where that is known, a circuit's most; and

@@ -95,11 +95,12 @@ test("in Select starting empty calls no engine and takes the offer away", () => 
   expect(editor.view).toMatchObject({ templates: false, unsaved: false, selection: [] });
 });
 
-test("in Rectangle a building drawn takes the offer away", () => {
+test("in Gebäude zeichnen a building drawn takes the offer away", () => {
   const { editor } = bench();
 
   key(editor, "b");
   clickOn(editor, [0, 0]);
+  clickOn(editor, [4, 0]);
   clickOn(editor, [4, -3]);
 
   expect(editor.view.templates).toBe(false);

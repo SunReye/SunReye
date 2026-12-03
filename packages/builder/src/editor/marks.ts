@@ -89,19 +89,19 @@ export class Marks {
     ].map((object) => asOverlay(object));
   }
 
-  /** Rectangle's outline on the ground, or none. */
-  rectangle(corners: Look["rectangle"]): void {
-    this.#rectangle.visible = corners !== undefined;
+  /** Gebäude zeichnen's outline on the ground, or none: a wall drawn there and back, or the
+   * rectangle. */
+  rectangle(outline: Look["rectangle"]): void {
+    this.#rectangle.visible = outline !== undefined;
 
-    if (corners === undefined) return;
+    if (outline === undefined) return;
 
-    const { from, to } = corners;
+    const { corners } = outline;
     const at = this.#rectangle.geometry.getAttribute("position");
+    const round = corners.length === 4 ? corners : [...corners, ...corners.toReversed()];
 
-    at.setXYZ(0, from[0], OVER, from[1]);
-    at.setXYZ(1, to[0], OVER, from[1]);
-    at.setXYZ(2, to[0], OVER, to[1]);
-    at.setXYZ(3, from[0], OVER, to[1]);
+    for (const [index, [x, z]] of round.slice(0, 4).entries()) at.setXYZ(index, x, OVER, z);
+
     at.needsUpdate = true;
   }
 

@@ -250,7 +250,7 @@ test("an empty scene's Buildings list is the templates; declined, it says what g
   await expect.element(page.getByText("Hier stehen die Gebäude.")).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Haus zeichnen" }));
 
-  await expect.element(page.getByRole("radio", { name: "Rechteck" })).toBeChecked();
+  await expect.element(page.getByRole("radio", { name: "Gebäude zeichnen" })).toBeChecked();
 });
 
 test("the templates stay the Buildings list's: another level's empty list names its own and offers its add", async () => {

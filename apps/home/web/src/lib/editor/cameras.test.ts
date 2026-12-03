@@ -5,6 +5,7 @@
 import { expect, test } from "bun:test";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { bench, clickAt, key, keyUp, named, pointer, shownAt, wheel } from "./editor.harness.ts";
+import { placingOf, outlineOf } from "./draw-building.harness.ts";
 import { asked, writes } from "./line.harness.ts";
 import { A, ON_A, twoHouses } from "./selecting.harness.ts";
 
@@ -180,33 +181,41 @@ test("in Rectangle a second finger takes the gesture back, and two fingers pan a
   expect(writes(calls)).toEqual([]);
 });
 
-test("in Rectangle in the Plan camera, turned, two clicks draw a building at the places clicked", () => {
+test("in Gebäude zeichnen in the Plan camera, turned, three clicks draw a building at the places clicked", () => {
   const { editor, calls, later } = bench();
 
   editor.look("plan");
   editor.look("northUp");
   later(600);
   key(editor, "b");
-  pointer(editor, "down", shownAt(editor, [-3, 0, 2]));
-  pointer(editor, "up", shownAt(editor, [-3, 0, 2]));
+
+  for (const corner of [
+    [-3, 0, 2],
+    [1, 0, 2],
+  ] as const) {
+    pointer(editor, "down", shownAt(editor, corner));
+    pointer(editor, "up", shownAt(editor, corner));
+  }
+
   pointer(editor, "move", shownAt(editor, [1, 0, -2]));
 
-  expect(editor.view.rectangle?.from[0]).toBeCloseTo(-3, 9);
-  expect(editor.view.rectangle?.to[1]).toBeCloseTo(-2, 9);
+  expect(outlineOf(editor)[0]?.[0]).toBe(-3);
+  expect(outlineOf(editor)[2]?.[1]).toBe(-2);
 
   pointer(editor, "down", shownAt(editor, [1, 0, -2]));
   pointer(editor, "up", shownAt(editor, [1, 0, -2]));
 
-  expect(asked(calls)).toEqual([
-    [
-      {
-        op: "drawRectangle",
-        corners: [
-          [expect.closeTo(-3, 9), expect.closeTo(2, 9)],
-          [expect.closeTo(1, 9), expect.closeTo(-2, 9)],
-        ],
-        eaveHeight: 3,
-      },
-    ],
-  ]);
+  // The wall west to east, the depth north of it: the roof stands from the wall's end, turned
+  // round, so its depth runs north.
+  expect(asked(calls)).toHaveLength(1);
+  expect(placingOf(asked(calls)[0]?.[0])).toEqual({
+    op: "placeRoof",
+    roof: "satteldach",
+    corner: [1, 2],
+    width: 4,
+    depth: 4,
+    eaveHeight: 3,
+    pitch: 35,
+    turn: 180,
+  });
 });

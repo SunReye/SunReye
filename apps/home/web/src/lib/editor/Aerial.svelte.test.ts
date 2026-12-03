@@ -39,10 +39,11 @@ test("over a scene with a building the image starts put away, and the toggle bri
   await expect.element(page.getByText(CREDIT)).toBeVisible();
 });
 
-/** A building drawn in Rectangle with real pointers over an empty scene. */
+/** A building drawn in Gebäude zeichnen with real pointers over an empty scene. */
 async function drawn(): Promise<void> {
   await userEvent.keyboard("b");
   await press("mouse", [onCanvas(0.4, 0.4)]);
+  await press("mouse", [onCanvas(0.55, 0.4)]);
   await press("mouse", [onCanvas(0.55, 0.55)]);
   played();
 }
@@ -63,6 +64,7 @@ test("the image puts itself away once, when the first building appears, and the 
   await userEvent.keyboard("{Escape}");
   await userEvent.keyboard("b");
   await press("mouse", [onCanvas(0.2, 0.7)]);
+  await press("mouse", [onCanvas(0.3, 0.7)]);
   await press("mouse", [onCanvas(0.3, 0.8)]);
   played();
 
