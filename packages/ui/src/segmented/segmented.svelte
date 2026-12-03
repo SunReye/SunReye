@@ -13,6 +13,7 @@
     labelledby,
     fill = false,
     canvas = false,
+    apart,
   }: {
     /** Each option's value and its text. */
     options: readonly (readonly [T, string])[];
@@ -25,6 +26,8 @@
     fill?: boolean;
     /** Floats over the 3D canvas. */
     canvas?: boolean;
+    /** The option set apart from those before it by a rule. */
+    apart?: T;
   } = $props();
 
   // A tap on the chosen option sends "" from the group; it and the current value change nothing.
@@ -52,6 +55,9 @@
   aria-labelledby={labelledby}
 >
   {#each options as [option, text] (option)}
+    {#if option === apart}
+      <span aria-hidden="true" class="mx-0.5 w-px self-stretch bg-border"></span>
+    {/if}
     <ToggleGroup.Item value={option} class={fill ? "min-w-0 px-1 text-xs" : "px-3 text-xs"}>
       {text}
     </ToggleGroup.Item>

@@ -8,7 +8,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -62,7 +62,7 @@ async function opened(): Promise<void> {
 
 /** What the last Save kept. */
 const lastSaved = async (): Promise<string> => {
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   return kept.at(-1) ?? "";
 };
@@ -73,7 +73,7 @@ afterEach(() => {
 
 test("a building's name typed is listed in its place, and saved", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(page.getByRole("button", { name: "Gebäude 1" }));
   await userEvent.fill(page.getByRole("textbox", { name: "Name", exact: true }), "Garage");
   await userEvent.keyboard("{Tab}");
@@ -85,7 +85,7 @@ test("a building's name typed is listed in its place, and saved", async () => {
 
 test("a part's roof colour from a swatch and its open mark from a tick are saved", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
   await userEvent.click(page.getByRole("radio", { name: "Anthrazit" }));
   await userEvent.click(page.getByRole("checkbox"));
@@ -100,7 +100,7 @@ test("a part's roof colour from a swatch and its open mark from a tick are saved
 
 test("a roof face's covering from its toggles is saved", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   await userEvent.click(page.getByRole("radio", { name: "Schiefer" }));
 
@@ -110,7 +110,7 @@ test("a roof face's covering from its toggles is saved", async () => {
 
 test("a custom roof colour is typed as #rrggbb, and another format is refused and said why", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
 
   const own = page.getByRole("textbox", { name: "Dachfarbe: Eigene Farbe" });

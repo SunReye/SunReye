@@ -4,7 +4,7 @@
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
-import { Across } from "./across.ts";
+import { Across, type Reach } from "./across.ts";
 import { edits, keptBy, toggled, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, shownIn, unavailableOf, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
@@ -19,8 +19,8 @@ export class Picks {
   #filter: Filter;
   #selection: readonly Picked[] = [];
   readonly #hover = new Hover();
-  /** Lets a click pick across the host's levels; without them a filter gates every pick. */
-  across = new Across();
+  /** A click picks across the host's levels (`pickAcross`); without them a filter gates it. */
+  readonly across: Across = new Across();
   #selected: Outline["selected"] = [];
   #inspected: readonly Inspected[] = [];
   #reading: Reading | undefined;
@@ -37,6 +37,10 @@ export class Picks {
   /** How many answers came: the selection's place is read again after one. */
   #answers = 0;
   #shown: Picking;
+
+  pickAcross = (reach: Reach): void => {
+    this.across.within(reach);
+  };
 
   /** What the engine reads of `ids` and of what their labels name; none for none, or refused. */
   read(ids: readonly Id[]): Reading | undefined {

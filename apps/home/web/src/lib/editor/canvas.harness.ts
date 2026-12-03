@@ -1,7 +1,7 @@
 // Shared by the editor's component tests: what its canvas drew, counted on WebGL's own calls, and
-// where a pointer lands on it.
+// where a pointer lands on it, and the level switcher a test chooses a level on.
 import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Answer, type Engine, type Id, type Refused } from "@sunreye/scene";
 import {
@@ -10,7 +10,7 @@ import {
   type Vec3,
 } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
-import { playFrame } from "../motion/clock.harness.ts";
+import { playFrame, settle } from "../motion/clock.harness.ts";
 
 /** The frames drawn and the indexed draws they made since it was last asked: the studio's
  * composer renders once for each frame, and a frame draws each of the engine's meshes in each of
@@ -95,6 +95,23 @@ export const idsOf = (engine: Engine, kind: string): Id[] =>
     .elements()
     .filter((element) => element.kind === kind)
     .map(({ id }) => id);
+
+/** Chooses level `name` on the level switcher: its segmented control where the canvas is wide, its
+ * select button where it is narrow (ADR 35 *Layout*, #1019). */
+export async function chooseLevel(name: string): Promise<void> {
+  const radio = page.getByRole("radio", { name, exact: true });
+
+  if (radio.query() !== null) {
+    await userEvent.click(radio);
+
+    return;
+  }
+
+  await userEvent.click(page.getByRole("button", { name: "Ebenen" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name, exact: true }));
+  // The menu leaves on a frame; until it has, its scroll lock holds the page's pointer events.
+  await settle(() => page.getByRole("menu").query() === null);
+}
 
 export const wasm = await fetchWasm();
 

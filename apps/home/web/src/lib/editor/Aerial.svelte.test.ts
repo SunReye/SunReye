@@ -167,7 +167,7 @@ test("My house is here is offered while no building stands, and a click on the i
 test("the toggle stands in the view bar; the credit and My house is here stand in the bottom zones, clear of it and of each other", async () => {
   await opened({ aerial: AERIAL, onhere: vi.fn() });
   // Move asks for an object: the status line says so.
-  await userEvent.click(page.getByRole("button", { name: "Verschieben" }));
+  await userEvent.click(page.getByRole("radio", { name: "Verschieben" }));
   await page.getByRole("button", { name: "Hier steht mein Haus" }).click();
 
   const bar = page.getByRole("group", { name: "Ansicht" });

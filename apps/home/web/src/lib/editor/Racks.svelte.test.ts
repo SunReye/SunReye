@@ -8,7 +8,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { TYPED } from "./modules.harness.ts";
 
@@ -58,7 +58,7 @@ async function opened(): Promise<void> {
     document: racked(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Aufständerung 1" }));
 }
 

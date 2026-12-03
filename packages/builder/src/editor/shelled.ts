@@ -61,7 +61,7 @@ export interface Shell extends Saving {
 }
 
 /** The roof the one roof face `inspected` keeps free; none for anything else. */
-export function keptOf(
+function keptOf(
   engine: Pick<Engine, "keptFree">,
   inspected: readonly Inspected[],
 ): readonly Triangle[] | undefined {
@@ -135,7 +135,7 @@ const takes = (own: Id | undefined, type: Id | undefined): boolean =>
   own === undefined || own === type;
 
 /** Where modules lie, as the view names it. */
-export interface Places {
+interface Places {
   readonly misplaced?: readonly FaceCount[];
   readonly lies?: FaceCount;
 }
@@ -143,7 +143,7 @@ export interface Places {
 /** Where modules lie that the view names: the roof faces and railing sides of the modules a
  * refused Save named, each with how many, as `misplaced`, and what the one module field
  * `inspected` lies on, as `lies`; each only where there is any. */
-export function placesOf(
+function placesOf(
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   unkept: Unkept | undefined,
@@ -166,8 +166,24 @@ export function placesOf(
  * offers, the numbers measured and the level. */
 export function presentOf(
   engine: Pick<Engine, "keptFree" | "read">,
-  { inspected, elements, unkept }: Pick<Held, "inspected" | "elements" | "unkept">,
-  { fill, measured, level }: Pick<Held, "fill" | "measured" | "level">,
+  {
+    inspected,
+    elements,
+    unkept,
+  }: {
+    readonly inspected: readonly Inspected[];
+    readonly elements: readonly Element[];
+    readonly unkept: Unkept | undefined;
+  },
+  {
+    fill,
+    measured,
+    level,
+  }: {
+    readonly fill: Shell["fill"] | undefined;
+    readonly measured: Measured | undefined;
+    readonly level: Level | undefined;
+  },
 ): Partial<Shell> {
   const kept = keptOf(engine, inspected);
   const restring = restringOf(engine, inspected, elements);
@@ -180,16 +196,6 @@ export function presentOf(
     ...(kept !== undefined && { keptFree: kept }),
     ...(level !== undefined && { level }),
   };
-}
-
-/** What the shell is made of: the selection, the scene's elements and the day's Save. */
-interface Held {
-  readonly inspected: readonly Inspected[];
-  readonly elements: readonly Element[];
-  readonly unkept: Unkept | undefined;
-  readonly fill: Shell["fill"] | undefined;
-  readonly measured: Measured | undefined;
-  readonly level: Level | undefined;
 }
 
 /** `ids` with the modules of the rack fields among them: a Save names a rack field, not its

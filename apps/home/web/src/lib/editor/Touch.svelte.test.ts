@@ -81,7 +81,7 @@ test("on a touch device Snap and Mehrfach stand at the foot of the mode bar and 
   await expect.element(multiple).toHaveAttribute("aria-pressed", "true");
 
   // A mode chosen turns Mehrfach off; Snap stays as it was left.
-  await tap(page.getByRole("button", { name: "Verschieben" }));
+  await tap(page.getByRole("radio", { name: "Verschieben" }));
 
   await expect.element(multiple).toHaveAttribute("aria-pressed", "false");
   await expect.element(snap).toHaveAttribute("aria-pressed", "false");

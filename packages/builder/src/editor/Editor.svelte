@@ -10,7 +10,7 @@
   import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
-  import EditorRail from "./EditorRail.svelte";
+  import EditorChrome from "./EditorChrome.svelte";
   import EditorZones from "./EditorZones.svelte";
   import { BUILDER_SIZE, layout, PEEK } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
@@ -333,26 +333,34 @@
         }}
       />
     {/each}
-    {#if view !== undefined && lower}
-      <EditorRail {view} touch={layout.touch} onact={act} />
-      <EditorZones
+    {#if view !== undefined}
+      <EditorChrome
         {view}
-        sighted={legended}
-        note={mapNote}
-        both={cameras === "both"}
-        canvas={canvases[0]}
-        aerial={under.underlay}
-        bind:placing
+        {lower}
+        {refusal}
         onact={act}
-        editing={() => editor}
+        onday={(day) => {
+          enter({ day });
+        }}
       />
+      {#if lower}
+        <EditorZones
+          {view}
+          sighted={legended}
+          note={mapNote}
+          both={cameras === "both"}
+          canvas={canvases[0]}
+          aerial={under.underlay}
+          bind:placing
+          onact={act}
+          editing={() => editor}
+        />
+      {/if}
     {/if}
   </div>
   {#if view !== undefined}
     <EditorInspector
       {view}
-      {refusal}
-      drillable={levels !== undefined}
       {note}
       {sun}
       horizon={run?.horizon}

@@ -9,10 +9,11 @@ import { dragArrow } from "./transform.harness.ts";
 import { A, B, ON_A, twoHouses } from "./selecting.harness.ts";
 import { dormered, DORMERS, GABLED } from "./shapes.harness.ts";
 
-test("in Select the root and a level without kinds list nothing, the Equipment level only the grid object", () => {
+test("in Select the editor opens on the Buildings list, a level without kinds lists nothing, the Equipment level only the grid object", () => {
   const { editor } = bench(twoHouses());
 
-  expect(editor.view.listed).toEqual([]);
+  expect(editor.view.level).toBe("buildings");
+  expect(editor.view.listed.length).toBeGreaterThan(0);
 
   for (const level of ["surroundings", "strings"] as const) {
     editor.act(`level.${level}`);

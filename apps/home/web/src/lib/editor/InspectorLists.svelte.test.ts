@@ -11,7 +11,7 @@ import { openEngine, type Operation } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -73,7 +73,7 @@ afterEach(() => {
 
 test("the Buildings level lists the house and its part; a row picked drills to it", async () => {
   await opened(documentOf(HOUSE));
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
 
   await expect.element(page.getByRole("button", { name: "Gebäude 1" })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
@@ -83,14 +83,14 @@ test("the Buildings level lists the house and its part; a row picked drills to i
   await expect.element(field("Breite")).toHaveValue("8,00");
 
   // Back to the level, named on its button.
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
 
   await expect.element(page.getByRole("button", { name: "Baukörper 1" })).toBeVisible();
 });
 
 test("a click on the house in the canvas drills the level to its part", async () => {
   await opened(documentOf(HOUSE));
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
 
   const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
   const onRoof = [-3, 3 + Math.tan((35 * Math.PI) / 180) * 1.5, 2.5] as const;
@@ -103,7 +103,7 @@ test("a click on the house in the canvas drills the level to its part", async ()
 
 test("a length, a position, a turn and an eave height typed are each taken", async () => {
   await opened(documentOf(HOUSE));
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
 
   await typed("Länge", "12,5");
@@ -149,7 +149,7 @@ test("a length the engine refuses changes nothing and the inspector says why", a
       },
     ),
   );
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   // Each building's part is its first: house A's comes first.
   await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }).first());
   await typed("Länge", "5");

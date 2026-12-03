@@ -21,11 +21,10 @@ export type { Drilled, Level, Levels } from "./levels.ts";
 
 export type { Entry } from "./entries.ts";
 
-/** What the surfaces ask for without a value: a level, the root, Back, Properties, Save, the
+/** What the surfaces ask for without a value: a level, Back, Properties, Save, the
  * draft's offer, a template, a ready shape, an opening. */
 export type Surfaced =
   | Drilled
-  | "root"
   | "back"
   | "properties"
   | "save"
@@ -34,7 +33,7 @@ export type Surfaced =
   | Start
   | Offered;
 
-const OTHERS = new Set<string>(["root", "back", "properties", "save", "restore", "decline"]);
+const OTHERS = new Set<string>(["back", "properties", "save", "restore", "decline"]);
 
 export const isSurfaced = (action: string): action is Surfaced =>
   action in LEVELS || OTHERS.has(action) || isStart(action) || isOffered(action);
@@ -99,19 +98,23 @@ export class Surfaces {
   #elements: Picks["known"]["elements"] = [];
   /** The Strings level as last shown. */
   #wired: Wiring | undefined;
-  #shown: Shell;
+  /** Made on first asking: the level's list reads the drag, which is made after the surfaces. */
+  #shown: Shell | undefined;
 
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
    * code: nothing is edited over a layout that cannot be shown. */
   constructor(reach: Readonly<Surfacing>) {
-    const { engine, picks } = reach;
+    const { engine } = reach;
+    const picks: Picks = reach.picks;
     const loaded = opened(reach);
 
     this.#reach = reach;
+    // The first filter is the level it belongs to: a host with levels opens on it.
+    this.#level = Object.values(LEVELS).find((level) => reach.levels?.[level] === reach.root);
 
     // A click on another level's object: the inspector goes there, the selection kept.
     if (reach.levels !== undefined)
-      picks.across.within({
+      picks.pickAcross({
         levels: reach.levels,
         kept: () => this.#level,
         mode: reach.mode,
@@ -129,39 +132,43 @@ export class Surfaces {
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
     this.#saving = this.session.shown;
-    this.#shown = this.#made();
   }
 
   /** What they show now: another object whenever that changes. */
   get shown(): Shell {
-    if (
-      this.#saving !== this.session.shown ||
-      this.#inspected !== this.#reach.picks.shown.inspected ||
-      this.#listed() !== this.#shown.listed ||
-      this.#wired !== this.listing.stringing.shown(this.#level) ||
-      this.listing.devices(this.#level) !== this.#shown.devices ||
-      // Only the equipment offered follows the elements; a drag's previews would read them again
-      // at every one, and its end does.
-      (this.adding.equipping &&
-        !this.#reach.running() &&
-        this.#elements !== this.#reach.picks.known.elements)
-    )
-      this.#shown = this.#made();
+    const shown = this.#shown;
 
-    return this.#shown;
+    if (shown !== undefined && !this.#stale(shown)) return shown;
+
+    return (this.#shown = this.#made());
+  }
+
+  /** Whether what `shown` was made of has changed. Only the equipment offered follows the
+   * elements; a drag's previews would read them again at every one, and its end does. */
+  #stale(shown: Shell): boolean {
+    const { picks, running } = this.#reach;
+    const reread = this.adding.equipping && !running() && this.#elements !== picks.known.elements;
+
+    return [
+      this.#saving !== this.session.shown,
+      this.#inspected !== picks.shown.inspected,
+      this.#listed() !== shown.listed,
+      this.#wired !== this.listing.stringing.shown(this.#level),
+      this.listing.devices(this.#level) !== shown.devices,
+      reread,
+    ].some(Boolean);
   }
 
   offers(surfaced: Surfaced): boolean {
     if (surfaced === "restore" || surfaced === "decline") return this.session.shown.restore;
 
-    if (isStart(surfaced)) return this.#shown.templates;
+    if (isStart(surfaced)) return this.shown.templates;
 
     if (isOffered(surfaced)) return this.adding.offers(surfaced);
 
     if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
 
-    if (surfaced === "back")
-      return this.#reach.picks.selected.length > 0 || this.#level !== undefined;
+    if (surfaced === "back") return this.#reach.picks.selected.length > 0;
 
     return surfaced === "save" || this.#reach.levels !== undefined;
   }
@@ -172,7 +179,8 @@ export class Surfaces {
     if (isStart(surfaced)) return this.#start(surfaced);
 
     if (isOffered(surfaced)) this.adding.act(surfaced, menu);
-    else if (surfaced === "back") this.#back();
+    // Back: from the selection to its level's list, where it ends.
+    else if (surfaced === "back") this.#reach.picks.take([]);
     else if (surfaced === "properties") this.#reach.picks.inspect();
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
@@ -181,7 +189,7 @@ export class Surfaces {
       // A level chosen by hand: nothing stays selected, and the camera stays (ADR 31).
       this.#reach.picks.take([]);
 
-      return this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
+      return this.#drill(LEVELS[surfaced]);
     }
 
     return undefined;
@@ -235,12 +243,6 @@ export class Surfaces {
     if (operation !== undefined) this.#reach.stepped(this.#reach.engine.apply(operation));
   }
 
-  /** Back in the inspector: from the selection to its level, from a level to the root. */
-  #back(): void {
-    if (this.#reach.picks.selected.length > 0) this.#reach.picks.take([]);
-    else void this.#drill();
-  }
-
   /** The draft taken back: restored is not saved, a step that loads the draft. */
   #restore(): void {
     const draft = this.session.take();
@@ -249,13 +251,13 @@ export class Surfaces {
       this.#reach.framed();
   }
 
-  /** Drills the inspector into `level`, or back to its root, and puts its filter in force; the
+  /** Drills the inspector into `level`, and puts its filter in force; the
    * Strings level enters Wire where its filter offers it (ADR 35). */
-  #drill(level?: Level): Mode | undefined {
+  #drill(level: Level): Mode | undefined {
     const { levels, root, inForce, picks } = this.#reach;
 
     this.#level = level;
-    inForce(level === undefined || levels === undefined ? root : levels[level]);
+    inForce(levels?.[level] ?? root);
     this.#shown = this.#made();
 
     return level === "strings" && picks.filter.modes.includes("wire") ? "wire" : undefined;

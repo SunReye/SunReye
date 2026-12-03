@@ -1,16 +1,15 @@
 <!--
-  The inspector (ADR 35 *Layout*, #928, #941): the drill-in's levels on its push, each under the
-  drill-in's header. The root lists the levels, each choosing the filter (ADR 31); a level lists
-  its objects, with the Buildings level's ready roofs; the selection's level shows its exact
-  numbers, and the ready dormers for one sloped roof face. Back drills out one step at a time. The
-  foot holds redo, the day and Save. On a phone and a portrait tablet it is a sheet (#929).
+  The inspector (ADR 35 *Layout*, #928, #941, #1019): the level in force, chosen on the canvas's
+  level switcher, lists its objects with the Buildings level's ready roofs; the selection's page
+  pushes over it with its exact numbers, and the ready dormers for one sloped roof face. Back
+  returns to the list. The document's controls are the canvas's. On a phone and a portrait tablet
+  it is a sheet (#929).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
   import DrillHeader from "../components/drill-in/drill-header.svelte";
   import DrillPush from "../components/drill-in/drill-push.svelte";
   import type { Action, Entry, View } from "./editor.ts";
-  import EditorFoot from "./EditorFoot.svelte";
   import EditorPage from "./EditorPage.svelte";
   import EditorSheet from "./EditorSheet.svelte";
   import { titlesOf, type Titles } from "./row-words.ts";
@@ -19,8 +18,6 @@
 
   let {
     view,
-    refusal,
-    drillable,
     note,
     sun,
     horizon,
@@ -32,9 +29,6 @@
     onselect,
   }: {
     view: View;
-    refusal: (code: string) => string;
-    /** The host has levels to drill into. */
-    drillable: boolean;
     /** Why the host has no year's run yet, in its words: the Ertrag level shows it. */
     note?: string | undefined;
     /** The sun's paths over the plant and the far horizon: the Ertrag level's sun path. */
@@ -55,25 +49,18 @@
 
   lendSunPath(() => ({ sun, horizon }));
 
-  /** The page `view` shows: the selection's, else its level's, else the root. */
+  /** The page `view` shows: the selection's, else its level's list. */
   const keyOf = (shown: View): string =>
     shown.inspected.length > 0
       ? `object:${shown.selection.join(",")}`
-      : `level:${shown.level ?? "root"}`;
+      : `level:${shown.level ?? "none"}`;
 
   const key = $derived(keyOf(view));
 
-  /** How deep the page is: the root, a level, the selection under its level. */
-  const depthOf = (shown: View): number =>
-    (shown.inspected.length > 0 ? 1 : 0) + (shown.level === undefined ? 0 : 1);
+  /** How deep the page is: a level's list, the selection under it. */
+  const depthOf = (shown: View): number => (shown.inspected.length > 0 ? 1 : 0);
 
-  const up = $derived(
-    view.inspected.length > 0
-      ? `level:${view.level ?? "root"}`
-      : view.level === undefined
-        ? null
-        : "level:root",
-  );
+  const up = $derived(view.inspected.length > 0 ? `level:${view.level ?? "none"}` : null);
 
   // The view each page last showed: one sliding away stays as it was, as the selection it shows
   // is already gone from the view when Back drills out.
@@ -107,15 +94,7 @@
           onact("back");
         }}
       />
-      <EditorPage view={at} current={shown === key} {drillable} {onact} {onenter} {onselect} />
+      <EditorPage view={at} current={shown === key} {onact} {onenter} {onselect} />
     {/snippet}
   </DrillPush>
-  <EditorFoot
-    {view}
-    {refusal}
-    {onact}
-    onday={(day) => {
-      onenter({ day });
-    }}
-  />
 </EditorSheet>

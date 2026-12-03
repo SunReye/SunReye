@@ -10,7 +10,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, frames, realTimers, settle } from "../motion/clock.harness.ts";
-import { keepOpening, onCanvas, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onCanvas, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET } from "./modules.harness.ts";
 import { press } from "./pointer.harness.ts";
@@ -66,15 +66,13 @@ test("a tap in Lay row on the roof face picked lays a module, and its field is l
     document: typed(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   // The roof view's flight played out: the face fills the canvas's middle.
   await frames(240);
   await userEvent.keyboard("p");
 
-  await expect
-    .element(page.getByRole("button", { name: "Reihe legen" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByRole("radio", { name: "Reihe legen" })).toBeChecked();
 
   await press("mouse", [onCanvas(0.5, 0.5)]);
   await frames(4);
@@ -100,7 +98,7 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
     document: typed(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
   await userEvent.click(page.getByRole("button", { name: "Alle Module löschen" }));
@@ -125,7 +123,7 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
     document: typed(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   await userEvent.click(page.getByRole("radio", { name: "Quer" }));
   await userEvent.click(page.getByRole("radio", { name: "Zentriert" }));

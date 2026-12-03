@@ -8,7 +8,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -63,7 +63,7 @@ test("the Equipment level's + hangs an inverter chosen by its device's name, lis
     plant: PLANT,
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
 
   const adds = page.getByRole("region", { name: "Gerät hinzufügen" });
 
@@ -93,7 +93,7 @@ test("a hybrid's device is offered once as an inverter and once as a battery, ea
     plant: [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter", "battery"] }],
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
 
   const adds = page.getByRole("region", { name: "Gerät hinzufügen" });
 
@@ -130,7 +130,7 @@ async function opened(document: string, plant: typeof PLANT | readonly never[]):
     plant,
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
 }
 
 test("an inverter's page shows its kind, its device and removal, and offers no other device", async () => {

@@ -3,11 +3,11 @@
 // no place. The chart itself is `SunPath.svelte.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm } from "@sunreye/builder/editor";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { house } from "./sun-house.harness.ts";
 import { press } from "./pointer.harness.ts";
@@ -35,7 +35,7 @@ async function opened(level: "Ertrag" | "Module", located = true) {
     }),
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: level }));
+  await chooseLevel(level);
 }
 
 /** Presses the south roof at `point`, seen from the opening camera. */

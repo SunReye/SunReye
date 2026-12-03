@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type PlantDevice, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
-import { keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
@@ -46,7 +46,8 @@ afterEach(async () => {
   await page.viewport(414, 896);
 });
 
-const save = () => page.getByRole("button", { name: "Speichern" });
+/** A row of the level's list: the sheet's body, which a peeking sheet holds inert. */
+const row = () => page.getByRole("button", { name: "Gebäude 1" });
 
 const grip = () => page.getByRole("button", { name: "Inspektor aufziehen" });
 
@@ -90,16 +91,16 @@ test("on a phone a template chosen sends the sheet back to its peek: the house s
 test("on a phone the inspector peeks at its header; pulled up it opens and hides the lower zones", async () => {
   await opened();
 
-  await expect.element(page.getByRole("heading", { name: "Inspektor" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Gebäude" })).toBeVisible();
   // Peeking, its body cannot be reached; undo and "+" lie on the canvas above it.
-  expect(save().element().closest("[inert]")).not.toBeNull();
+  expect(row().element().closest("[inert]")).not.toBeNull();
   await expect.element(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Hinzufügen", exact: true })).toBeVisible();
 
   await userEvent.click(grip());
 
   await expect.element(grip()).toHaveAttribute("aria-expanded", "true");
-  expect(save().element().closest("[inert]")).toBeNull();
+  expect(row().element().closest("[inert]")).toBeNull();
   // The lower zones give way instead of being covered.
   await expect.element(page.getByRole("button", { name: "Rückgängig" })).not.toBeInTheDocument();
   await expect
@@ -139,7 +140,7 @@ test("the peeking sheet rests above the shell's bottom bar, nothing of its heade
   await opened();
 
   const { bottom } = page
-    .getByRole("heading", { name: "Inspektor" })
+    .getByRole("heading", { name: "Gebäude" })
     .element()
     .getBoundingClientRect();
 
@@ -147,12 +148,12 @@ test("the peeking sheet rests above the shell's bottom bar, nothing of its heade
   expect(bottom).toBeGreaterThan(window.innerHeight - 64 - 80);
 });
 
-test('on a portrait tablet the inspector is a sheet too, with no undo or "+" on the canvas', async () => {
+test('on a portrait tablet the inspector is a sheet too, with undo in the Save cluster and no "+" on the canvas', async () => {
   await page.viewport(768, 1024);
   await opened();
 
   await expect.element(grip()).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Rückgängig" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Hinzufügen", exact: true }))
     .not.toBeInTheDocument();
@@ -161,13 +162,12 @@ test('on a portrait tablet the inspector is a sheet too, with no undo or "+" on 
 test('"+" opens a sheet of the ready roofs; one chosen is added and the sheet closes', async () => {
   await opened();
   await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-  await expect
-    .element(page.getByRole("region", { name: "Fertiges Dach hinzufügen" }))
-    .toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Walmdach", exact: true }));
-  await expect
-    .element(page.getByRole("region", { name: "Fertiges Dach hinzufügen" }))
-    .not.toBeInTheDocument();
+
+  const roofs = page.getByRole("dialog").getByRole("region", { name: "Fertiges Dach hinzufügen" });
+
+  await expect.element(roofs).toBeVisible();
+  await userEvent.click(roofs.getByRole("button", { name: "Walmdach", exact: true }));
+  await expect.element(roofs).not.toBeInTheDocument();
 
   await userEvent.click(grip());
   await expect
@@ -212,7 +212,7 @@ test('"+" offers the ready dormers while one sloped roof face is selected', asyn
   keepOpening();
   await opened(house());
   await userEvent.click(grip());
-  await userEvent.click(page.getByRole("button", { name: "Module" }));
+  await chooseLevel("Module");
   await userEvent.click(grip());
   // The sheet has gone down: it no longer lies over the roof.
   await expect
@@ -237,7 +237,7 @@ test('"+" offers the ready dormers while one sloped roof face is selected', asyn
 
 test("the status line is one row that never wraps; what does not fit scrolls", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Verschieben" }));
+  await userEvent.click(page.getByRole("radio", { name: "Verschieben" }));
   await expect.element(page.getByText("Wähle ein Objekt aus.")).toBeVisible();
 
   const line = page.getByRole("group", { name: "Status" }).element();
@@ -264,7 +264,7 @@ test("the modes are a vertical rail along the canvas's left edge, centred", asyn
 test('"+" on the Equipment level offers the plant\'s inverters; one chosen hangs, and then none is left', async () => {
   await mount(house(), [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter"] }]);
   await userEvent.click(grip());
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
   await userEvent.click(grip());
   await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
 

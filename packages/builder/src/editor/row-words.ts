@@ -105,11 +105,12 @@ export interface Titles {
   readonly back?: string;
 }
 
-/** The title of the inspector's page that `view` shows, and the title of the page above it. */
+/** The title of the inspector's page that `view` shows, and of the page above it: a level's list. */
 export function titlesOf({ inspected, level, listed }: View): Titles {
   if (inspected.length > 0) return { title: objectTitle(inspected, listed), back: titleOf(level) };
 
-  return level === undefined ? { title: titleOf() } : { title: titleOf(level), back: titleOf() };
+  // The inspector has no root: a level's list is its first page.
+  return { title: titleOf(level) };
 }
 
 /** The title of the inspector drilled to `inspected`: its row's name where the level lists it. */

@@ -13,7 +13,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, realTimers, settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop, onPage, above } from "./canvas.harness.ts";
+import { above, chooseLevel, keepOpening, onDesktop, onPage } from "./canvas.harness.ts";
 import { holdDown, press, releaseAt } from "./pointer.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET, microInverterTyped } from "./modules.harness.ts";
@@ -81,7 +81,7 @@ async function wiring(
     devices: inverter === undefined ? [] : INVERTERS[inverter],
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
+  await chooseLevel("Strings");
 }
 
 /** The middle of module 15, 16 or 17 on the south face, which rises 0.75 m a metre north of its
@@ -168,7 +168,7 @@ test("on a phone Wire asks for a roof view first", async () => {
   });
   await settle(() => page.getByRole("complementary").query() !== null);
   await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
-  await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
+  await chooseLevel("Strings");
   // Pulled down again: the lower zones show over the canvas.
   await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
 
@@ -180,9 +180,7 @@ test("on a phone Wire asks for a roof view first", async () => {
 test("the Strings level enters Wire, and the modules in no string are wired into a new string from the toolbar", async () => {
   await wiring();
 
-  await expect
-    .element(page.getByRole("button", { name: "Verdrahten" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByRole("radio", { name: "Verdrahten" })).toBeChecked();
 
   await userEvent.click(page.getByRole("button", { name: "3 Module ohne String" }));
 

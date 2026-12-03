@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -70,7 +70,7 @@ afterEach(async () => {
 test("the Buildings level adds a balcony, picked at once, and lists it under its building", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
 
   // In its usual size, its floor low enough that its railing stays under the gable's edge (#953).
@@ -88,7 +88,7 @@ test("the Buildings level adds a balcony, picked at once, and lists it under its
 test("a balcony's depth typed is taken, and a floor above the eave is refused with its reason", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
   await typed("Tiefe", "1,5");
 

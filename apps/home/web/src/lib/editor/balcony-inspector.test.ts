@@ -37,12 +37,6 @@ test("in Select the Buildings level lists a building's balconies after its openi
 
   expect(editor.view.selection).toEqual([13]);
   expect(titlesOf(editor.view).title).toBe("Balkon 1");
-
-  // Outside its level's list it is named by its kind.
-  editor.act("root");
-  clickAt(editor, ON_SLAB);
-
-  expect(titlesOf(editor.view).title).toBe("Balkon");
 });
 
 test("in Select a balcony shows its width, depth, floor and railing to type into", () => {
