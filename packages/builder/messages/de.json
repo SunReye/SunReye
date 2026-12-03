@@ -616,7 +616,7 @@
   "editor_wire_input": "Eingang {input}",
   "editor_wire_no_input": "Ohne Eingang",
   "editor_wire_named": "Schon in {name}",
-  "editor_wire_asks_roof": "Zum Verdrahten eine Dachansicht öffnen: unter Module die Dachfläche antippen, dann ⋯ → Dachansicht.",
+  "editor_wire_asks_roof": "Unter „Module“ eine Dachfläche antippen, ⋯ → Dachansicht.",
   "editor_wire_micro_inverters": "{count} Mikrowechselrichter",
   "editor_key_mod": "Strg",
   "editor_key_enter": "↵",

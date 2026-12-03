@@ -172,11 +172,11 @@ test("on a phone Wire asks for a roof view first", async () => {
   // Pulled down again: the lower zones show over the canvas.
   await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
 
+  const status = page.getByRole("group", { name: "Status" });
+
   await expect
-    .element(page.getByRole("group", { name: "Status" }).getByRole("status"))
-    .toHaveTextContent(
-      "Zum Verdrahten eine Dachansicht öffnen: unter Module die Dachfläche antippen, dann ⋯ → Dachansicht.",
-    );
+    .element(status.getByRole("status"))
+    .toHaveTextContent("Unter „Module“ eine Dachfläche antippen, ⋯ → Dachansicht.");
 });
 
 test("on a phone the roof view the prompt asks for is opened from a face's ⋯ and kept into Wire", async () => {
@@ -203,11 +203,7 @@ test("on a phone the roof view the prompt asks for is opened from a face's ⋯ a
   // The roof view stays with the level: Wire has what it asked for.
   await expect.element(page.getByRole("button", { name: "Zurück" })).toBeVisible();
   expect(
-    page
-      .getByText(
-        "Zum Verdrahten eine Dachansicht öffnen: unter Module die Dachfläche antippen, dann ⋯ → Dachansicht.",
-      )
-      .query(),
+    page.getByText("Unter „Module“ eine Dachfläche antippen, ⋯ → Dachansicht.").query(),
   ).toBeNull();
 });
 
