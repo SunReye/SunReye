@@ -14,8 +14,8 @@ export const QUARTER = { left: -90, right: 90 } as const;
 export type Field = Typed | Measure | Sizing | GroundSizing;
 
 /** The numbers typed that no handle sizes: a part's eave height, a face's pitch and setback, a
- * rack field's tilt and spacing. */
-export type Typed = "eaveHeight" | "pitch" | "setback" | "tilt" | "spacing";
+ * generated roof's pitch, a rack field's tilt and spacing. */
+export type Typed = "eaveHeight" | "pitch" | "roofPitch" | "setback" | "tilt" | "spacing";
 
 /** One row: a number shown with `digits` decimals, typed into where it has a field. */
 export interface Shown {
@@ -43,17 +43,19 @@ const metres = (label: string, value: number, field?: Field): Shown => ({
   ...(field !== undefined && { field }),
 });
 
-/** The pitch its roof faces share, read only; "mixed" where they differ. */
-const pitchOf = (pitch: number | "mixed"): Shown => ({
+/** The pitch its roof faces share; "mixed" where they differ. Typed where a ready roof's
+ * generator made them and they share one: Resize's `roofPitch` makes the roof again. */
+const pitchOf = (pitch: number | "mixed", generated: boolean): Shown => ({
   label: m.editor_roof_pitch(),
   value: pitch === "mixed" ? 0 : pitch,
   digits: 1,
   unit: "°",
   ...(pitch === "mixed" && { text: m.editor_mixed() }),
+  ...(pitch !== "mixed" && generated && { field: "roofPitch" as const }),
 });
 
 /** A building's or part's length and width, and its eave and ridge heights. */
-function sizeOf({ values }: Inspected, measured: Measured | undefined): Shown[] {
+function sizeOf({ values, roofing }: Inspected, measured: Measured | undefined): Shown[] {
   return [
     ...(measured?.length === undefined
       ? []
@@ -67,7 +69,9 @@ function sizeOf({ values }: Inspected, measured: Measured | undefined): Shown[] 
           metres(m.editor_ridge_height(), values.ridgeHeight),
         ]
       : []),
-    ...(measured?.pitch === undefined ? [] : [pitchOf(measured.pitch)]),
+    ...(measured?.pitch === undefined
+      ? []
+      : [pitchOf(measured.pitch, roofing?.roof !== undefined)]),
   ];
 }
 

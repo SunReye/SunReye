@@ -133,11 +133,13 @@ export function settingOf(
 
   if (isGroundSizing(field)) return groundSizing(id, field, value);
 
-  if (field !== "eaveHeight") return measure(id, field, value);
+  if (field !== "eaveHeight" && field !== "roofPitch") return measure(id, field, value);
 
   const building = known.buildingOf(id);
 
-  return building === undefined
-    ? undefined
+  if (building === undefined) return undefined;
+
+  return field === "roofPitch"
+    ? { op: "resize", id: building, handle: "roofPitch", value }
     : { op: "resize", id: building, handle: "eaveHeight", part: id, value };
 }
