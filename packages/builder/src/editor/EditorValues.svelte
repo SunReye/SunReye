@@ -1,9 +1,10 @@
 <!--
   The value box (ADR 31, #924): beside the pointer, the drag's live values, each a field that takes
   typed values: Enter in any field sends every field's value at once, so a pair half typed is never
-  applied. Tab moves between the fields. Esc in a field backs out as it does on the canvas. From the
-  first key typed until Enter or focus leaving the box, it holds its values: a pointer moving on
-  over the canvas, as a drawing tool's does, never writes over what is being typed.
+  applied. Tab moves between the fields. Esc in a field backs out as it does on the canvas. A digit
+  typed while no field has focus starts the first field, so a drawing tool's pointer need not cross
+  the canvas to reach the box. From the first key typed until Enter or focus leaving the box, it
+  holds its values where it stands: a pointer moving on never writes over what is being typed.
 -->
 <script lang="ts">
   import { Input } from "@sunreye/ui/input";
@@ -37,16 +38,40 @@
     radius: { label: m.editor_field_radius, unit: "m", digits: 2 },
   } satisfies Record<FieldName, { label: () => string; unit: string; digits: number }>;
 
-  /** The fields as typing began; none while nothing is being typed. */
-  let held: readonly Field[] | undefined = $state.raw();
+  /** The values as typing began; none while nothing is being typed. */
+  let held: Values | undefined = $state.raw();
 
-  /** The fields shown: those held while they are still the box's, else the live ones. */
-  const fields = $derived(
-    held !== undefined &&
-      held.map(({ name }) => name).join() === values.fields.map(({ name }) => name).join()
-      ? held
-      : values.fields,
+  /** What names a box: where it stands and its fields' names. */
+  const named = ({ at, fields }: Values): string =>
+    [...at, ...fields.map(({ name }) => name)].join();
+
+  /** The fields shown: those held while the box is still the one typing began in, else the live
+   * ones. */
+  const fields: readonly Field[] = $derived(
+    held !== undefined && named(held) === named(values) ? held.fields : values.fields,
   );
+
+  let box: HTMLElement | undefined = $state();
+
+  /** A digit typed outside any field starts the first one with it. */
+  function started(event: KeyboardEvent) {
+    const { target, ctrlKey, metaKey, altKey } = event;
+
+    const elsewhere =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable);
+
+    const first = box?.querySelector("input");
+    const digit = /^[\d,.-]$/u.test(event.key);
+
+    if (!digit || ctrlKey || metaKey || altKey || elsewhere || !first) return;
+
+    event.preventDefault();
+    held = values;
+    first.focus();
+    first.value = event.key;
+  }
 
   /** Focus leaving the box lets its values go live again. */
   function left(event: FocusEvent & { currentTarget: HTMLElement }) {
@@ -88,14 +113,17 @@
   }
 </script>
 
+<svelte:window onkeydown={started} />
+
 <div
   role="group"
   aria-label={m.editor_value_box()}
   class="canvas-chip absolute flex max-w-[calc(100%-1rem)] flex-wrap gap-2 rounded-md p-1.5 text-sm ring-1 ring-border/60 elevation-1"
   style:left="min({values.at[0] + 16}px, calc(100% - 12rem))"
   style:top="{values.at[1] + 16}px"
+  bind:this={box}
   oninput={() => {
-    held ??= values.fields;
+    held ??= values;
   }}
   onfocusout={left}
 >

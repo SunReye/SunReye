@@ -33,7 +33,7 @@ async function mouse(across: number, down: number, click = false): Promise<void>
   await cdp().send("Input.dispatchMouseEvent", { ...left, type: "mouseReleased" });
 }
 
-test("the status line says what each click sets, and a typed wall holds while the pointer moves", async () => {
+test("the status line says what each click sets, and a digit typed starts the wall's length", async () => {
   await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
@@ -49,19 +49,48 @@ test("the status line says what each click sets, and a typed wall holds while th
   await mouse(0.6, 0.6);
 
   const box = page.getByRole("group", { name: "Werte" });
-  const length = box.getByLabelText(/^Länge/u);
+  const [length, direction] = [box.getByLabelText(/^Länge/u), box.getByLabelText(/^Richtung/u)];
 
   await expect.element(length).toBeVisible();
-  await userEvent.click(length);
-  await userEvent.clear(length);
+
+  const field = direction.element();
+  const pointed = field instanceof HTMLInputElement ? field.value : "";
+
+  expect(pointed).not.toBe("");
+
+  // No mouse on the way to the box: the wall keeps the direction pointed.
   await userEvent.keyboard("7");
-  // The pointer crosses the canvas: what is being typed stays.
+  await expect.element(length).toHaveFocus();
+  await expect.element(length).toHaveValue("7");
+  // The pointer crossing the canvas writes over nothing being typed.
   await mouse(0.7, 0.5);
   await expect.element(length).toHaveValue("7");
+  await expect.element(direction).toHaveValue(pointed);
 
   await userEvent.keyboard("{Tab}");
-  await expect.element(box.getByLabelText(/^Richtung/u)).toHaveFocus();
+  await expect.element(direction).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   await expect.element(status).toHaveTextContent("Tiefe setzen");
   await expect.element(box.getByLabelText(/^Tiefe/u)).toBeVisible();
+});
+
+test("a digit typed and then a click instead of Enter leaves the next wall's values live", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+  await userEvent.keyboard("b");
+  await mouse(0.3, 0.6, true);
+  await mouse(0.5, 0.6);
+  await userEvent.keyboard("9");
+  // The wall's end and the depth clicked: the building stands.
+  await mouse(0.5, 0.6, true);
+  await mouse(0.5, 0.7, true);
+  await expect.element(page.getByText("Erste Ecke setzen")).toBeVisible();
+
+  await mouse(0.2, 0.8, true);
+  await mouse(0.3, 0.8);
+
+  await expect
+    .element(page.getByRole("group", { name: "Werte" }).getByLabelText(/^Länge/u))
+    .not.toHaveValue("9");
 });
