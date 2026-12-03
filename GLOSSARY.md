@@ -573,7 +573,7 @@ How sharply a browser draws the scene (Auto, Niedrig, Mittel, Hoch, Ultra), apar
 _Avoid_: Graphics tier, motion tier
 
 **Occlusion bake**:
-How much sky each surface of one saved version of the Scene sees, worked out once and kept.
+How much sky each surface of one saved version of the Scene, or of one car body, sees, worked out once and kept.
 _Avoid_: Lightmap, AO texture, GI
 
 **Roof window**:
