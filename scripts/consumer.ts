@@ -124,11 +124,17 @@ async function view(page: Page, url: string): Promise<void> {
 }
 
 /** The editor shows the Plan and the 3D camera side by side, in the words the consumer set, and
- * saves through the consumer's store. */
+ * saves an edit through the consumer's store. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Playwright's page is mutable.
 async function edit(page: Page, url: string): Promise<void> {
   await page.goto(`${url}edit`);
-  await page.getByLabel("Building editor", { exact: true }).nth(1).waitFor();
+
+  const camera = page.getByLabel("Building editor", { exact: true }).nth(1);
+
+  await camera.waitFor();
+  // Save is for an unsaved step: pick the house in the middle of the 3D camera and delete it.
+  await camera.click();
+  await page.keyboard.press("Delete");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Saved 1 times").waitFor();
 }
