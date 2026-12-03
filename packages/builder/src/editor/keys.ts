@@ -9,6 +9,9 @@ import type { WireAction } from "./wire-actions.ts";
 
 export { isWireAction, type WireAction } from "./wire-actions.ts";
 
+/** Where an action was chosen: an open menu, or the next step's chip. */
+export type ChosenFrom = "menu" | "next";
+
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
 export type Action =
