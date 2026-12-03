@@ -90,6 +90,7 @@
   "editor_refusal_overlapping_part": "Two dormers would overlap.",
   "editor_refusal_too_few_points": "A fence needs at least two points.",
   "editor_refusal_touching_building": "The building would touch another.",
+  "editor_refusal_against_building": "The building stands against another.",
   "editor_refusal_unknown_field": "The file holds an unknown field.",
   "editor_refusal_unknown_format_version": "The file has an unknown version.",
   "editor_refusal_unknown_id": "That no longer exists.",

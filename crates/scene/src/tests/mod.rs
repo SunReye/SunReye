@@ -1,6 +1,7 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
 mod ac_circuits;
+mod against;
 mod alone;
 mod arms;
 mod auto_string;
@@ -134,6 +135,7 @@ fn roof(roof: ReadyRoof) -> PlaceRoof {
         pitch: None,
         turn: 0.0,
         turned_ridge: false,
+        against: None,
     }
 }
 

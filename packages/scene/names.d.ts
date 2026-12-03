@@ -192,3 +192,11 @@ export type Carrier =
       readonly balcony: Id;
       readonly side: RailingSide;
     };
+
+/** A ready roof's wall line against another building's wall (ADR 30, #1036): it stands there as a
+ * building of its own, keeping its recipe, or joins that building as a part, its sides on that
+ * building's walls without an overhang and the building's recipe gone. Never kept. */
+export interface Against {
+  readonly building: Id;
+  readonly join: boolean;
+}

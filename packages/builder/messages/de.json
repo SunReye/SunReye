@@ -90,6 +90,7 @@
   "editor_refusal_overlapping_part": "Zwei Gauben würden sich überlappen.",
   "editor_refusal_too_few_points": "Ein Zaun braucht mindestens zwei Punkte.",
   "editor_refusal_touching_building": "Das Gebäude würde ein anderes berühren.",
+  "editor_refusal_against_building": "Das Gebäude steht an einem anderen.",
   "editor_refusal_unknown_field": "Die Datei enthält ein unbekanntes Feld.",
   "editor_refusal_unknown_format_version": "Die Datei hat eine unbekannte Version.",
   "editor_refusal_unknown_id": "Das gibt es nicht mehr.",

@@ -76,6 +76,7 @@ export type Code =
   | "too_many_modules"
   | "type_in_use"
   | "touching_building"
+  | "against_building"
   | "under_start_voltage"
   | "under_window"
   | "unequal_strings"

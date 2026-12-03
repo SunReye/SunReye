@@ -65,6 +65,7 @@ const WORDS = {
   too_many_modules: m.editor_refusal_too_many_modules,
   type_in_use: m.editor_refusal_type_in_use,
   touching_building: m.editor_refusal_touching_building,
+  against_building: m.editor_refusal_against_building,
   unknown_field: m.editor_refusal_unknown_field,
   unknown_format_version: m.editor_refusal_unknown_format_version,
   unknown_id: m.editor_refusal_unknown_id,
