@@ -2,9 +2,8 @@
 // cars it parks, its objects to label, where the camera puts them, and the light of its strings.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM, the editor and the engine, read in place. */
 import type { Engine } from "@sunreye/scene";
-import { motion } from "../motion/tier.svelte.ts";
 import { pixelOf, type Pixel, type Vec3 } from "./camera.ts";
-import { defaultCar, defaultCarBake } from "./default-car.ts";
+import { sceneGarage } from "./default-car.ts";
 import type { Editor } from "./editor.ts";
 import { litModules } from "./module-lit.ts";
 import { readKinds } from "./read-kinds.ts";
@@ -52,12 +51,7 @@ export function hosting(
 
   return {
     park: (connected, body) => {
-      renderer.park(connected, {
-        template: defaultCar,
-        body,
-        still: () => motion.still,
-        bake: (id) => (id === undefined ? defaultCarBake() : bodyBake?.(id)),
-      });
+      renderer.park(connected, sceneGarage(body, bodyBake));
     },
     objects: () => ({ objects: objectsOf(engine, plant), house: renderer.extent() ?? [] }),
     glow: (shares) => {
