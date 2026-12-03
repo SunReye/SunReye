@@ -48,53 +48,54 @@
   );
 </script>
 
+{#snippet bar()}
+  <span role="status" class="shrink-0 px-1 tabular-nums">
+    {selected}
+  </span>
+  {#each ordered as row (row.id)}
+    <Button
+      variant={row.id === primary ? "default" : "ghost"}
+      class="shrink-0 gap-2"
+      onclick={() => {
+        onact(wireInto(row.id));
+      }}
+    >
+      <span class="size-3 shrink-0 rounded-full" style:background={row.colour}></span>
+      {m.editor_wire_into({ name: row.name })}
+    </Button>
+  {/each}
+  <Button
+    variant={primary === "new" ? "default" : "ghost"}
+    class="shrink-0"
+    onclick={() => {
+      onact("wire.new");
+    }}
+  >
+    {fresh}
+  </Button>
+  <Button
+    variant="ghost"
+    class="shrink-0"
+    onclick={() => {
+      onact("wire.unwire");
+    }}
+  >
+    {m.editor_wire_unwire()}
+  </Button>
+  <Button
+    variant="ghost"
+    size="icon"
+    class="shrink-0"
+    aria-label={m.editor_wire_drop()}
+    title={m.editor_wire_drop()}
+    onclick={() => {
+      onact("wire.drop");
+    }}
+  >
+    <X />
+  </Button>
+{/snippet}
+
 {#if count > 0}
-  {#snippet bar()}
-    <span role="status" class="shrink-0 px-1 tabular-nums">
-      {selected}
-    </span>
-    {#each ordered as row (row.id)}
-      <Button
-        variant={row.id === primary ? "default" : "ghost"}
-        class="shrink-0 gap-2"
-        onclick={() => {
-          onact(wireInto(row.id));
-        }}
-      >
-        <span class="size-3 shrink-0 rounded-full" style:background={row.colour}></span>
-        {m.editor_wire_into({ name: row.name })}
-      </Button>
-    {/each}
-    <Button
-      variant={primary === "new" ? "default" : "ghost"}
-      class="shrink-0"
-      onclick={() => {
-        onact("wire.new");
-      }}
-    >
-      {fresh}
-    </Button>
-    <Button
-      variant="ghost"
-      class="shrink-0"
-      onclick={() => {
-        onact("wire.unwire");
-      }}
-    >
-      {m.editor_wire_unwire()}
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon"
-      class="shrink-0"
-      aria-label={m.editor_wire_drop()}
-      title={m.editor_wire_drop()}
-      onclick={() => {
-        onact("wire.drop");
-      }}
-    >
-      <X />
-    </Button>
-  {/snippet}
   <EditorChipBar label={m.editor_wire()} role="toolbar" scrolls groups={[bar]} />
 {/if}

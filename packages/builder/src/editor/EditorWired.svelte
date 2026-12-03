@@ -56,38 +56,39 @@
   const unwired = $derived(string === undefined ? 0 : (view.wiring?.unwired.length ?? 0));
 </script>
 
-{#if standing}
-  {#snippet bar()}
-    <span role="status" class="flex shrink-0 items-center gap-2 px-1 tabular-nums">
-      <span class="size-3 shrink-0 rounded-full" style:background={colour}></span>
-      {said}
-    </span>
-    {#if offered}
-      <EditorWiredInput input={string?.values.input} device={offered} {onact} />
-    {/if}
+{#snippet bar()}
+  <span role="status" class="flex shrink-0 items-center gap-2 px-1 tabular-nums">
+    <span class="size-3 shrink-0 rounded-full" style:background={colour}></span>
+    {said}
+  </span>
+  {#if offered}
+    <EditorWiredInput input={string?.values.input} device={offered} {onact} />
+  {/if}
+  <Button
+    variant="ghost"
+    size="icon"
+    class="shrink-0"
+    aria-label={m.builder_undo()}
+    title={m.builder_undo()}
+    onclick={() => {
+      onact("undo");
+    }}
+  >
+    <Undo2 />
+  </Button>
+  {#if unwired > 0}
     <Button
       variant="ghost"
-      size="icon"
       class="shrink-0"
-      aria-label={m.builder_undo()}
-      title={m.builder_undo()}
       onclick={() => {
-        onact("undo");
+        onact("wire.unwired");
       }}
     >
-      <Undo2 />
+      {m.editor_wire_unwired({ count: unwired })}
     </Button>
-    {#if unwired > 0}
-      <Button
-        variant="ghost"
-        class="shrink-0"
-        onclick={() => {
-          onact("wire.unwired");
-        }}
-      >
-        {m.editor_wire_unwired({ count: unwired })}
-      </Button>
-    {/if}
-  {/snippet}
+  {/if}
+{/snippet}
+
+{#if standing}
   <EditorChipBar label={m.editor_wire()} role="toolbar" scrolls groups={[bar]} />
 {/if}
