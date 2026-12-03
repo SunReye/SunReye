@@ -87,7 +87,15 @@ export const bakesThrough = (
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- fetch sends the bytes as they are.
   put: (id: string, png: Uint8Array) => Promise<Problem | undefined>,
 ) => ({
-  has: async (id: string): Promise<boolean> => !("problem" in (await get(id))),
+  has: async (id: string): Promise<boolean> => {
+    const answer = await get(id);
+
+    if (!("problem" in answer)) return true;
+
+    if (answer.problem === "bake.none") return false;
+
+    throw new Error(answer.problem);
+  },
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- fetch sends the bytes as they are.
   put: async (id: string, png: Uint8Array): Promise<void> => {
     const refused = await put(id, png);
