@@ -97,6 +97,7 @@ impl PlaceTemplate {
             depth,
             eave_height,
             top: eave_height + run * pitch.to_radians().tan(),
+            pitch: None,
             turn: self.turn,
             turned_ridge: false,
         }
@@ -173,5 +174,18 @@ impl LHouse {
         let recipe = Recipe::LHouse(self.clone());
 
         Ok(made(recipe, &shapes, self.corner, self.turn, id))
+    }
+
+    /// This house with every face at `pitch` degrees: its ridge over the middle of the house's
+    /// depth, the wing following.
+    pub(super) fn pitched(&self, pitch: f64) -> Result<Self, Refusal> {
+        if !(pitch > 0.0 && pitch < 90.0) {
+            return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        Ok(Self {
+            top: self.eave_height + self.depth / 3.0 * pitch.to_radians().tan(),
+            ..self.clone()
+        })
     }
 }

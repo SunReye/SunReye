@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
-use super::ReadyRoof;
 use super::regenerate::reshaped;
+use super::{PlaceRoof, ReadyRoof};
 use crate::draft::Draft;
 use crate::scene::Recipe;
 use crate::{Code, Id, Refusal};
@@ -22,6 +22,22 @@ pub struct Reshape {
     /// Turns the ridge a quarter.
     #[serde(default)]
     pub turn_ridge: bool,
+}
+
+/// The pitch a roof is given where the building had none to keep: a flat one has no top.
+const PITCH: f64 = 35.0;
+
+/// `roof`, sloped, at 35°; a kind whose faces differ in pitch takes the top that 35° over its
+/// shorter side gives.
+fn sloped(roof: &PlaceRoof) -> PlaceRoof {
+    roof.pitched(PITCH).unwrap_or_else(|_| {
+        let run = roof.width.min(roof.depth) / 2.0;
+
+        PlaceRoof {
+            top: roof.eave_height + run * PITCH.to_radians().tan(),
+            ..roof.clone()
+        }
+    })
 }
 
 impl Reshape {
@@ -59,6 +75,10 @@ impl Reshape {
         }
 
         roof.turned_ridge ^= self.turn_ridge;
+
+        if roof.roof != ReadyRoof::Flachdach && roof.top <= roof.eave_height {
+            roof = sloped(&roof);
+        }
 
         let recipe = Recipe::ReadyRoof(roof);
         let (again, removed) = reshaped(building, &recipe, &mut id)?;

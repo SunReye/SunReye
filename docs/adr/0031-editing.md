@@ -52,7 +52,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | --- | --- |
 | move | ids, an offset |
 | rotate | ids, a centre, an angle |
-| resize | an id, a handle (edge, corner, pitch or eave height), a value |
+| resize | an id, a handle (edge, corner, pitch, eave height or roof pitch), a value |
 | move point | a point id, a plan position |
 | insert point | an edge id, an offset |
 | delete point | a point id |
@@ -62,7 +62,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | roof from lines | edge ids, the eaves among them, an eave height, a top, a standing |
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
-| place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| place roof | a ready roof, a corner, a width, a depth, an eave height, a top or a pitch |
 | place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
 | place template | a template, a corner, a turn |
 | reshape | a building id, a ready roof, whether to turn the ridge a quarter |
@@ -396,6 +396,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
 - *On a roof face* the mode draws a part standing on it, a dormer, and the chooser offers the dormers.
 - *Line and Roof from lines* leave the rail and stay in the ground's menu as "Freies Dach zeichnen", for roofs no rectangle makes. An unclosed chain stays as a drawing when the tool is left, to be continued from its last point; Delete takes it out.
 - *Corrected.* A closed outline whose lines are all eaves is made a Pultdach rising from the first of them, not a hipped roof as *Roof from lines* above says: hips are traced.
+- *By a pitch* (#1032; ADR 30, *The pitch makes the top*). `placeRoof` takes `pitch`, degrees, in place of `top`, for a kind whose faces all share one pitch over its rectangle; any other kind is refused (`wrong_kind`), a pitch beside a top or outside 0 to 90 (`invalid_number`). The top worked out is the argument kept, never the pitch. Resize's `roofPitch` handle (a building and degrees) types the pitch of a whole generated building of one pitch, a ready roof or an L-house: it is made again with that top, its arguments kept, every surviving element keeping its id. A building without arguments, or of a kind of several pitches, is refused (`wrong_kind`, naming it). `setPitch` on one face still drops them. A later Resize of the rectangle keeps the top, so a pitch typed before drifts with the depth, as any ready roof's does.
 - *Considered and rejected:* a rectangle by two clicks, which stands square to north only; named roofs on any outline in the first version, which waits for a generator (ADR 30).
 
 ## Open

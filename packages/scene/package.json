@@ -13,6 +13,7 @@
     "years.js",
     "engine.d.ts",
     "balcony.d.ts",
+    "building-handle.d.ts",
     "equipment.d.ts",
     "lines.d.ts",
     "fit.d.ts",

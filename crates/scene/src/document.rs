@@ -9,7 +9,7 @@ use crate::devices::{Datasheet, Kind};
 use crate::ground::{self, OnGround};
 use crate::items::{self, Rack, lying};
 use crate::modules::{ModuleType, held, racked};
-use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
+use crate::scene::{self, Building, Face, Item, Part, Recipe, Scene, Standing, WallKind};
 use crate::strings;
 use crate::{Code, Id, Refusal};
 use crate::{modules, roof};
@@ -115,6 +115,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
         Code::MalformedDocument,
         document.scene.buildings.iter().flat_map(unfounded),
     )?;
+    recipes(document)?;
 
     refuse(
         Code::MalformedDocument,
@@ -142,6 +143,22 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     devised(document)?;
     circuited(document)?;
     grounded(document)
+}
+
+/// Refuses a ready roof's arguments that no placing keeps: a pitch is the operation's alone, and
+/// what is kept is the top it makes.
+fn recipes(document: &Document) -> Result<(), Refusal> {
+    refuse(
+        Code::MalformedDocument,
+        document
+            .scene
+            .buildings
+            .iter()
+            .filter_map(|building| match &building.recipe {
+                Some(Recipe::ReadyRoof(roof)) if !roof.kept() => Some(building.id),
+                Some(Recipe::ReadyRoof(_) | Recipe::LHouse(_)) | None => None,
+            }),
+    )
 }
 
 /// Refuses a blank key, a device type a datasheet would not print, and a string `set` could not

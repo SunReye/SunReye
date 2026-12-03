@@ -448,3 +448,51 @@ fn a_module_on_a_flat_roof_is_not_carried_onto_a_parapets_top() {
         }]
     );
 }
+
+#[test]
+fn a_flat_building_with_no_top_is_given_a_roof_of_35_degrees() {
+    let mut engine = Engine::default();
+
+    apply(
+        &mut engine,
+        &json!({"op": "placeRoof", "roof": "flachdach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3}),
+    )
+    .unwrap();
+
+    reshape(&mut engine, "satteldach").unwrap();
+
+    let reading = engine.read(&[Id(1)]).unwrap();
+
+    assert_eq!(
+        faces(&reading)
+            .iter()
+            .map(|face| face.0)
+            .collect::<Vec<_>>(),
+        [35_000_000_000; 2]
+    );
+
+    // A kind of two pitches takes the top 35° over its shorter side gives.
+    reshape(&mut engine, "mansarddach").unwrap();
+
+    assert_eq!(faces(&engine.read(&[Id(1)]).unwrap()).len(), 4);
+}
+
+#[test]
+fn a_pitch_typed_on_a_building_with_a_turned_ridge_makes_every_face_that_pitch() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    turn_ridge(&mut engine).unwrap();
+
+    apply(
+        &mut engine,
+        &json!({"op": "resize", "handle": "roofPitch", "id": 1, "value": 35.0}),
+    )
+    .unwrap();
+
+    for value in engine.read(&[Id(1)]).unwrap().derived.values() {
+        if let Derived::Face { pitch, .. } = value {
+            close(*pitch, 35.0);
+        }
+    }
+    assert!(engine.save().unwrap().contains(r#""turnedRidge":true"#));
+}

@@ -11,6 +11,7 @@ import type {
   Standing,
   Template,
 } from "./names.d.ts";
+import type { BuildingHandle } from "./building-handle.d.ts";
 import type { ExtendFence } from "./ground.d.ts";
 import type { FieldHandle, ModuleOperation } from "./module.d.ts";
 import type { PointOperation } from "./points.d.ts";
@@ -131,37 +132,7 @@ export type Operation =
       /** The building, or the item. */
       readonly id: Id;
     } & (
-      | {
-          readonly handle: "edge";
-          /** A wall-line edge, moved square to itself. */
-          readonly edge: Id;
-          /** Metres outward; inward under zero. */
-          readonly value: number;
-        }
-      | {
-          readonly handle: "corner";
-          /** A wall-line point, moved with the two edges that meet in it. */
-          readonly corner: Id;
-          /** How far it goes along x and z. */
-          readonly value: readonly [number, number];
-        }
-      | {
-          /** The edit `setPitch` makes. */
-          readonly handle: "pitch";
-          readonly face: Id;
-          /** Above 0 and under 90. */
-          readonly value: number;
-        }
-      | {
-          /** A part's walls' top. Its faces keep their pitch, so its ridges go as far; a building
-           * with a recipe is made again with every height gone as far. Refused for a part under
-           * a fixed face (`fixed_face`). */
-          readonly handle: "eaveHeight";
-          readonly part: Id;
-          /** The part's new eave height above what it stands on, as `read` gives it: above 0,
-           * or 0 for a part on a face. */
-          readonly value: number;
-        }
+      | BuildingHandle
       | {
           /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
            * chimney's or window's: its right side goes. */
@@ -251,8 +222,15 @@ export type Operation =
       /** The wall line's size along z, before any turn. */
       readonly depth: number;
       readonly eaveHeight: number;
-      /** The roof's highest point over the wall line; a Flachdach has none. */
-      readonly top: number;
+      /** The roof's highest point over the wall line; a Flachdach has none. Left out where a
+       * pitch is given. */
+      readonly top?: number;
+      /** Degrees, above 0 and under 90, in place of a top: the top is worked out from the
+       * rectangle and kept as the recipe's argument (35° is 35°). Only for a kind whose faces
+       * all share one pitch over this rectangle: a Satteldach, Pultdach, Walmdach, Sheddach or
+       * Schmetterlingsdach, a Zeltdach on a square and a Krüppelwalmdach no deeper than wide;
+       * any other is refused (`wrong_kind`), a pitch beside a top too (`invalid_number`). */
+      readonly pitch?: number;
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
     }
@@ -283,7 +261,8 @@ export type Operation =
     }
   | {
       /** Keeps the face's base edge, or the level line it rises from, and moves the ridge; drops the
-       * building's recipe. A level face has no pitch (`no_base_edge`). */
+       * building's recipe. A level face has no pitch (`no_base_edge`). A whole generated building
+       * keeps its recipe by Resize's `roofPitch`. */
       readonly op: "setPitch";
       readonly face: Id;
       /** Above 0 and under 90. */
