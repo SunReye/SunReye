@@ -1,7 +1,15 @@
 // The occlusion bake (ADR 35 Occlusion bake): the sky each surface sees, ray-traced once over the
 // scene's meshes into one 1024² map, read here through the UVs it lays, as a view applies it.
 import { afterEach, expect, test } from "vitest";
-import { BoxGeometry, Mesh, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import {
+  BoxGeometry,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  PerspectiveCamera,
+  Raycaster,
+  Vector3,
+} from "three";
 import { look } from "./probe.harness.ts";
 import {
   atlas,
@@ -62,6 +70,20 @@ test("a wall standing on the floor darkens the floor at its foot, and the open f
   expect(ground(laid, pixels, 0, 0.25)).toBeLessThan(170);
   // More than the bake's reach of 3 m from any part of the wall.
   expect(ground(laid, pixels, 4.6, 2.9)).toBeGreaterThan(250);
+});
+
+test("an instanced slab, a module's like, darkens the ground under it and takes no place in the map", async () => {
+  const slab = new InstancedMesh(new BoxGeometry(2, 0.1, 2), undefined, 1);
+
+  slab.setMatrixAt(0, new Matrix4().makeTranslation(10, 0.5, 0));
+  slab.updateMatrixWorld();
+
+  const laid = atlas({ receivers: [], occluders: [slab] });
+  const pixels = await bake(opened("medium").renderer, laid);
+
+  expect(laid.receivers).toEqual([]);
+  expect(ground(laid, pixels, 10, 0)).toBeLessThan(128);
+  expect(ground(laid, pixels, 13.9, 3.9)).toBeGreaterThan(250);
 });
 
 test("the same meshes bake the same map at Niedrig as at Ultra", async () => {

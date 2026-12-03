@@ -151,10 +151,14 @@ export function into(renderer: WebGLRenderer, target: WebGLRenderTarget, draw: (
   renderer.setRenderTarget(target);
   renderer.autoClear = false;
   renderer.setClearColor(0x000000, 0);
-  draw();
-  renderer.setRenderTarget(before.target);
-  renderer.autoClear = before.autoClear;
-  renderer.setClearColor(before.colour, before.alpha);
+
+  try {
+    draw();
+  } finally {
+    renderer.setRenderTarget(before.target);
+    renderer.autoClear = before.autoClear;
+    renderer.setClearColor(before.colour, before.alpha);
+  }
 }
 
 /** Point `index` of the Halton sequence in `base`: the passes' sub-texel offsets. */

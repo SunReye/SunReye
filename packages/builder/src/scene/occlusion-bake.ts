@@ -63,7 +63,8 @@ export interface Atlas {
 /** Lays the map out over `meshes` and the ground under them, three's own unwrap at its lightmap
  * setting. Throws where the charts do not fit. Reads the meshes, changes none. */
 export function atlas({ receivers, occluders }: Meshes): Atlas {
-  const ground = groundOf([...receivers, ...occluders]);
+  const darkening = trianglesOf([...receivers, ...occluders]);
+  const ground = groundOf(darkening);
   const laid = new Group();
 
   const copies = [...receivers, ground].map((mesh) => {
@@ -82,22 +83,17 @@ export function atlas({ receivers, occluders }: Meshes): Atlas {
   const places = copies.map(({ matrix }) => matrix.clone());
   const geometries = copies.map(({ geometry }) => geometry);
   const flat = geometries.pop() ?? new BufferGeometry();
+  const triangles = new Float32Array([...darkening, ...trianglesOf(copies.slice(-1))]);
 
   ground.geometry.dispose();
 
-  return {
-    receivers: geometries,
-    ground: flat,
-    triangles: trianglesOf([...copies, ...occluders]),
-    places,
-  };
+  return { receivers: geometries, ground: flat, triangles, places };
 }
 
-/** A plane at height 0 under `meshes`, past their footprint by the bake's reach on each side. */
-function groundOf(meshes: readonly Mesh[]): Mesh {
-  const box = new Box3();
-
-  for (const mesh of meshes) box.expandByObject(mesh);
+/** A plane at height 0 under `triangles`, past their footprint by the bake's reach on each side:
+ * from the corners themselves, never a bounding box three.js may have kept from before. */
+function groundOf(triangles: Float32Array): Mesh {
+  const box = new Box3().setFromArray(triangles);
 
   const size = box.getSize(new Vector3());
   const centre = box.getCenter(new Vector3());
@@ -167,6 +163,12 @@ export async function bake(renderer: WebGLRenderer, laid: Atlas): Promise<Uint8A
 
   try {
     into(renderer, summed, () => {
+      const gl = renderer.getContext();
+
+      // A GPU that cannot draw into half floats would leave every texel open, a map that looks baked.
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw new Error("This GPU cannot draw the occlusion bake's sums.");
+
       renderer.clear();
     });
 
