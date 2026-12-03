@@ -51,7 +51,8 @@ export const RULES: readonly Rule[] = [
         "Finishes and loadpoints wrap, as no segmented row does (ADR 35).",
       "editor/EditorRail.svelte":
         "Icon-only modes down the canvas's edge, a tooltip each, rules between groups (ADR 31 The rail).",
-      "editor/EditorRailItem.svelte": "One mode of that rail, with its tooltip and greyed reason.",
+      "editor/EditorRailItem.svelte":
+        "One mode of that rail, with its tooltip and greyed reason (ADR 31 The rail).",
     },
   },
   {

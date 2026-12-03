@@ -5,7 +5,7 @@
 import type { Answer, Datasheet, MicroInverterType, OptimizerType, Refused } from "@sunreye/scene";
 import type { Entry } from "./entries.ts";
 import { edits, type Mode } from "./filter.ts";
-import { LEVELS, ownerOfAction, type Drilled, type Level, type Levels } from "./levels.ts";
+import { isKept, LEVELS, ownerOfAction, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
@@ -184,7 +184,7 @@ export class Surfaces {
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
-    else {
+    else if (!isKept(LEVELS[surfaced], this.#level, this.#reach)) {
       // A level chosen by hand: nothing stays selected, and the camera stays (ADR 31).
       this.#reach.picks.take([]);
 
@@ -194,12 +194,12 @@ export class Surfaces {
     return undefined;
   }
 
-  /** Goes to the level that owns `action`, chosen from an open menu or the next step's chip, where
-   * the filter in force is not its level's; the selection and the camera stay (ADR 31). */
-  toOwner(action: string, chosen?: "menu" | "next"): void {
+  /** Goes to the level that owns `action`, where it was `asked` from an open menu or the next
+   * step's chip and the filter in force is not its level's; the selection and the camera stay
+   * (ADR 31). */
+  toOwner(action: string, asked: boolean): void {
     const { levels, picks } = this.#reach;
     const owner = ownerOfAction(action);
-    const asked = chosen === "next" || (chosen === "menu" && picks.shown.menu !== undefined);
 
     if (asked && levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
       void this.#drill(owner);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Tooltip as TooltipPrimitive } from "bits-ui";
   import { cn } from "../utils.ts";
-  import type { WithoutChildrenOrChild } from "../utils.ts";
+  import type { OverlayVariant, WithoutChildrenOrChild } from "../utils.ts";
   import TooltipPortal from "./tooltip-portal.svelte";
   import type { ComponentProps } from "svelte";
 
@@ -18,7 +18,8 @@
     ...restProps
   }: TooltipPrimitive.ContentProps & {
     arrowClasses?: string;
-    variant?: "inverse" | "canvas-chip";
+    // A tooltip has no glass of its own: the inverse bubble stands in its place.
+    variant?: Exclude<OverlayVariant, "glass"> | "inverse";
     portalProps?: WithoutChildrenOrChild<ComponentProps<typeof TooltipPortal>>;
   } = $props();
 </script>

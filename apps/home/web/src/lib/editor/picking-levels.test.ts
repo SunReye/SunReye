@@ -64,6 +64,15 @@ test("in Select a wall picks the building's part from Modules and Equipment, and
   }
 });
 
+test("in Select the level in force chosen again does nothing: the selection stays", () => {
+  const { editor } = onLevel("modules");
+
+  clickAt(editor, ON.module);
+  editor.act("level.modules");
+
+  expect(editor.view).toMatchObject({ level: "modules", selection: [THE.module] });
+});
+
 test("in Select a click keeps the camera, and a level chosen by hand clears the selection and keeps it too", () => {
   const { editor } = onLevel("buildings");
   const before = editor.view.camera;

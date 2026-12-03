@@ -30,7 +30,7 @@
   function choose(next: string): void {
     const chosen = LEVEL_WORDS.find(([each]) => each === next)?.[0];
 
-    if (chosen !== undefined && chosen !== level) onact(`level.${chosen}`);
+    if (chosen !== undefined) onact(`level.${chosen}`);
   }
 </script>
 
@@ -67,9 +67,7 @@
       value={level}
       apart="ertrag"
       label={m.editor_levels()}
-      onchange={(next) => {
-        onact(`level.${next}`);
-      }}
+      onchange={choose}
     />
   {/if}
 </div>

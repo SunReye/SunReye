@@ -6,13 +6,22 @@
 -->
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
-  import type { Entry } from "./editor.ts";
+  import type { Entry, View } from "./editor.ts";
   import EditorStringForm from "./EditorStringForm.svelte";
   import EditorStringRuns from "./EditorStringRuns.svelte";
   import { shownNumber } from "./numbers.ts";
   import type { Wiring } from "./strings.ts";
 
-  let { wiring, onenter }: { wiring: Wiring; onenter: (entry: Entry) => void } = $props();
+  let {
+    wiring,
+    warnings = [],
+    onenter,
+  }: {
+    wiring: Wiring;
+    /** The last step's warnings. */
+    warnings?: View["warnings"];
+    onenter: (entry: Entry) => void;
+  } = $props();
 
   const page = $derived(wiring.page);
   const string = $derived(wiring.strings.find(({ id }) => id === page?.id));
@@ -30,7 +39,7 @@
 </script>
 
 {#if string !== undefined && page !== undefined}
-  <EditorStringForm {string} {wiring} {onenter} />
+  <EditorStringForm {string} {wiring} {warnings} {onenter} />
   {#if cold !== undefined}
     <p class="flex min-h-9 items-center gap-3 px-1 text-sm">
       <span class="min-w-0 flex-1">{m.editor_string_cold()}</span>

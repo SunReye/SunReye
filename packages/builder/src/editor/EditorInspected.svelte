@@ -1,11 +1,12 @@
 <!--
-  The selection on the inspector's page: a string's own page (#1027); on the Ertrag level, which edits nothing, a module's
+  The selection on the inspector's page: a string's or an AC circuit's own page (#1027); on the Ertrag level, which edits nothing, a module's
   numbers and its sun path, a face's sun path, its numbers being the map's (#1000, #1001, #1002);
   on every other level, what `EditorSelection` shows.
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
   import type { Action, Entry, View } from "./editor.ts";
+  import EditorCircuitPage from "./EditorCircuitPage.svelte";
   import EditorErtragModule from "./EditorErtragModule.svelte";
   import EditorSelection from "./EditorSelection.svelte";
   import EditorStringPage from "./EditorStringPage.svelte";
@@ -37,7 +38,9 @@
 </script>
 
 {#if strung !== undefined}
-  <EditorStringPage wiring={strung} {onenter} />
+  <EditorStringPage wiring={strung} warnings={view.warnings} {onenter} />
+{:else if one?.values?.kind === "acCircuit"}
+  <EditorCircuitPage id={one.id} name={one.values.name} {onenter} />
 {:else if view.level !== "ertrag"}
   <EditorSelection {view} {onact} {onenter} {onselect} {ondrill} {onhover} />
 {:else if one !== undefined && kind === "module"}

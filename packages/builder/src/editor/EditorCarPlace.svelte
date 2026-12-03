@@ -54,7 +54,7 @@
   plain={m.editor_swatch_default()}
   current={place.colour}
   onchoose={(chosen) => {
-    const entry = painted(id, chosen);
+    const entry = painted([id], chosen);
 
     if (entry !== undefined) onenter(entry);
   }}

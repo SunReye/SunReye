@@ -19,6 +19,7 @@ import {
   isWireAction,
   KEYS,
   type Action,
+  type ChosenFrom,
   type KeyInput,
   type Taken,
   type WireAction,
@@ -185,10 +186,10 @@ export class Editor {
   }
 
   /** A menu item (to its owner's level first), button or key: one not offered does nothing. */
-  act(action: Action, chosen?: "menu" | "next"): void {
+  act(action: Action, chosen?: ChosenFrom): void {
     const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
 
-    this.#parts.surfaces.toOwner(action, chosen);
+    this.#parts.surfaces.toOwner(action, chosen === "next" || menu !== undefined);
 
     if (this.#parts.drag.running || !offered(action, this.#modes, this.#parts)) return;
 
@@ -274,7 +275,8 @@ export class Editor {
     return true;
   }
 
-  /** Chooses `mode`, made anew: what the mode before held is gone. */
+  /** Chooses `mode`, made anew: what the mode before held is gone. Lay row lays on its face square
+   * on (ADR 31), so choosing it opens that face's roof view. */
   #choose(mode: View["mode"] | undefined): void {
     const made = mode === undefined ? undefined : MODES[mode];
 
@@ -283,6 +285,8 @@ export class Editor {
     this.#mode = mode;
     this.#chosen = made();
     this.#pointing.off();
+
+    if (mode === "layRow") this.#parts.views.take("roofView", this.#parts.picks.picked);
   }
 
   #made(): Parts {

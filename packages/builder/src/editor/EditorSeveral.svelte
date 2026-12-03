@@ -13,6 +13,7 @@
   let {
     inspected,
     listed,
+    types,
     onenter,
     onselect,
     onhover,
@@ -20,6 +21,8 @@
     inspected: View["inspected"];
     /** The level's rows, which name the objects. */
     listed: View["listed"];
+    /** The document's module types. */
+    types: View["types"];
     onenter: (entry: Entry) => void;
     onselect: (id: Id) => void;
     onhover: (id: Id | undefined) => void;
@@ -42,7 +45,7 @@
 </script>
 
 {#if shared !== undefined}
-  <EditorShared {shared} {onenter} />
+  <EditorShared {shared} {types} {onenter} />
 {/if}
 <ul class="flex flex-col">
   {#each rows as { id, label, fact } (id)}
