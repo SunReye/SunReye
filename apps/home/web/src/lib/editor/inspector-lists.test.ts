@@ -8,6 +8,7 @@ import { GRID_ROW } from "./openings.harness.ts";
 import { dragArrow } from "./transform.harness.ts";
 import { A, B, ON_A, twoHouses } from "./selecting.harness.ts";
 import { dormered, DORMERS, GABLED } from "./shapes.harness.ts";
+import { rowWords } from "../../../../../../packages/builder/src/editor/row-words.ts";
 
 test("in Select the editor opens on the Buildings list, a level without kinds lists nothing, the Equipment level only the grid object", () => {
   const { editor } = bench(twoHouses());
@@ -159,4 +160,14 @@ test("in Move a drag in a level reads the scene's list once, at its end", () => 
 
   // Its previews leave the list as it was; the commit reads it again.
   expect(named(calls).filter((name) => name === "elements")).toHaveLength(1);
+});
+
+test("in Select the first building is called Haus, later ones Gebäude 2 and on, a drawing Zeichnung", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.act("level.buildings");
+
+  expect(editor.view.listed.filter(({ depth }) => depth === 0).map((row) => rowWords(row))).toEqual(
+    ["Haus", "Gebäude 2"],
+  );
 });

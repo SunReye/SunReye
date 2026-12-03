@@ -59,9 +59,9 @@ const OBSTACLE_WORDS = {
   hedge: m.editor_obstacle_hedge,
 } satisfies Record<ObstacleKind, () => string>;
 
-/** What a row calls its object: its name, else its kind and number. */
+/** What a row calls its object: its name, else its kind and number; the first building is "Haus". */
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
-  label ?? ROWS[name]({ number });
+  label ?? (name === "building" && number === 1 ? m.editor_row_house() : ROWS[name]({ number }));
 
 /** The openings by their names: in the add list, and over one's numbers. */
 export const OPENING_WORDS = {

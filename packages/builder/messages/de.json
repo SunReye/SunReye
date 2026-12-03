@@ -246,6 +246,7 @@
   "editor_inspector_pull": "Inspektor aufziehen",
   "editor_add_draw": "Zeichnen",
   "editor_status": "Status",
+  "editor_row_house": "Haus",
   "editor_row_building": "Gebäude {number}",
   "editor_row_drawing": "Zeichnung {number}",
   "editor_row_part": "Baukörper {number}",

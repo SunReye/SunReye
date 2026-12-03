@@ -246,6 +246,7 @@
   "editor_inspector_pull": "Pull up the inspector",
   "editor_add_draw": "Draw",
   "editor_status": "Status",
+  "editor_row_house": "House",
   "editor_row_building": "Building {number}",
   "editor_row_drawing": "Drawing {number}",
   "editor_row_part": "Part {number}",
