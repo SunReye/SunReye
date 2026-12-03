@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::against::{self, Against};
 use super::rotate::about;
-use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::scene::{
@@ -37,6 +37,10 @@ pub struct PlaceRoof {
     /// before any turn, not along x.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub turned_ridge: bool,
+    /// The building its wall line lies against, wall on wall, as the host answered
+    /// `against_building`: it stands there, on its own or joined. Never kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<Against>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,8 +248,23 @@ impl PlaceRoof {
             .map(|part| part.corners(&building))
             .collect();
 
-        shape::alone(draft.scene, &[], &walls)?;
-        draft.scene.buildings.push(building);
+        against::judged(draft.scene, &walls, self.against)?;
+
+        let Some(Against {
+            building: into,
+            join: true,
+        }) = self.against
+        else {
+            draft.scene.buildings.push(building);
+
+            return Ok(());
+        };
+        let scene = &mut *draft.scene;
+        let known = scene.ids().contains(&into);
+        let target = scene.buildings.iter_mut().find(|kept| kept.id == into);
+        let target = target.ok_or_else(|| Refusal::missing(known, into))?;
+
+        *target = against::joined(target.clone(), building);
 
         Ok(())
     }
@@ -267,7 +286,10 @@ impl PlaceRoof {
 
         roof.sound()?;
 
-        let recipe = Recipe::ReadyRoof(roof.clone());
+        let recipe = Recipe::ReadyRoof(Self {
+            against: None,
+            ..roof
+        });
 
         Ok(made(recipe, &roof.laid(), roof.corner, roof.turn, id))
     }
@@ -303,7 +325,7 @@ impl PlaceRoof {
 
     /// Whether it is arguments a building could keep: a top that makes it, never a pitch.
     pub(crate) fn kept(&self) -> bool {
-        self.pitch.is_none() && self.sound().is_ok()
+        self.pitch.is_none() && self.against.is_none() && self.sound().is_ok()
     }
 
     /// Refuses numbers this roof cannot be made of.

@@ -584,6 +584,9 @@ pub enum Code {
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
     TouchingBuilding,
+    /// A ready roof's wall line would lie along another building's wall, sharing no ground with
+    /// it: placed again with `against` naming that building, it stands there (ADR 30).
+    AgainstBuilding,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,

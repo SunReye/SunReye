@@ -1,6 +1,7 @@
 // The engine's named operations (ADR 31), as `crates/scene` reads them.
 
 import type {
+  Against,
   AddedObject,
   AddedPlace,
   BalconyHandle,
@@ -212,7 +213,8 @@ export type Operation =
   | {
       /** A new building under a ready roof, which it keeps as its recipe. Refused where its walls
        * would touch, cross, lie in or lie round another building's (`touching_building`, naming
-       * that building). */
+       * that building), and where its wall line lies along another building's wall sharing no
+       * ground (`against_building`, naming that building) unless `against` names it. */
       readonly op: "placeRoof";
       readonly roof: ReadyRoof;
       /** The wall line's north-west corner, before any turn. */
@@ -233,6 +235,8 @@ export type Operation =
       readonly pitch?: number;
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
+      /** The building it stands against, as the host answered `against_building`. */
+      readonly against?: Against;
     }
   | {
       /** A new building from a template, made by a generator whose recipe it keeps: Resize makes

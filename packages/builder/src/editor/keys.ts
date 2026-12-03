@@ -3,6 +3,7 @@
 import { edits, type Filter, type Mode, type Picked } from "./filter.ts";
 import { duplicates, offered, roofKept, unavailableOf, type Choice } from "./menu.ts";
 import type { Grounded } from "./menu.ts";
+import { isJoining, type Joining } from "./joining.ts";
 import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./mode.ts";
 import type { WireAction } from "./wire-actions.ts";
@@ -12,14 +13,15 @@ export { isWireAction, type WireAction } from "./wire-actions.ts";
 /** Where an action was chosen: an open menu, or the next step's chip. */
 export type ChosenFrom = "menu" | "next";
 
-/** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
- * step through the history. */
+/** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Gebäude
+ * zeichnen's answer, Save, or a step through the history. */
 export type Action =
   | Mode
   | Choice
   | Surfaced
   | Toggle
   | WireAction
+  | Joining
   | "save"
   | "undo"
   | "redo"
@@ -116,6 +118,8 @@ export function offers(
   { filter, picked, copied, grounded }: Readonly<Asked>,
 ): boolean {
   if (action === "undo" || action === "redo") return true;
+
+  if (isJoining(action)) return modes.includes("rectangle");
 
   // Copy and paste go where Duplicate does.
   const as = action === "copy" || action === "paste" ? "duplicate" : action;

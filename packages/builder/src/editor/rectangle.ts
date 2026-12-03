@@ -4,134 +4,40 @@
 // orbits, and stays chosen for the next building. Nothing is held in the engine between the
 // clicks. Each click snaps as the other drawing tools' do (ADR 31 *Snapping*), unless Alt is held:
 // the wall's end from its start, the depth from the wall's end, square to the wall. The value box
-// shows each step's length and takes typed ones; Esc takes back one click at a time.
-import type { Operation } from "@sunreye/scene";
+// shows each step's length and takes typed ones; Esc takes back one click at a time. A rectangle
+// wall on wall with another building asks first whether it joins it (ADR 31 *Against a
+// building*, #1036).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
+import type { Answer, Id, Operation } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
-import { GROUND, penned } from "./pen.ts";
+import { GROUND, levelOf, penned, type Level } from "./pen.ts";
 import { madeBy } from "./ready.ts";
+import { isJoining, partMadeOn } from "./joining.ts";
+import {
+  alongLine,
+  cornersOf,
+  dormerOn,
+  depthAt,
+  exactly,
+  fieldsOf,
+  outlineOf,
+  placing,
+  typedEnd,
+  UNTOUCHED,
+  WAITS,
+  wallOf,
+  type Place,
+} from "./rectangle-plan.ts";
 import type { Snapped } from "./snap.ts";
-import type { ChosenMode, Desk, Field, Pointed, Shown, Waits } from "./mode.ts";
+import type { ChosenMode, Desk, Pointed, Shown } from "./mode.ts";
 
-/** The walls' top and the roof's pitch a building is drawn with: the roof chooser and the
- * building's page change them (ADR 35). */
-const EAVE_HEIGHT = 3;
-const PITCH = 35;
+/** The level a first click at `ray` draws on: the ground where it snaps there to a wall's point
+ * or edge, as a wall started on a house's corner under its eave does; else a roof face of the
+ * selection where the ray strikes one (`levelOf`). */
+function levelAt({ ray, modifiers }: Pick<Pointed, "ray" | "modifiers">, desk: Desk): Level {
+  const ground = penned(ray, GROUND, desk, { off: modifiers.alt });
 
-/** How far a typed value may lie from the exact one shown and still be it, untouched: the box
- * shows metres to the centimetre and degrees to the tenth. */
-const UNTOUCHED = { metres: 0.005, degrees: 0.05 };
-
-type Place = readonly [number, number];
-
-const DEGREES = 180 / Math.PI;
-
-/** Degrees clockwise from north, seen from above, of the plan direction `[x, z]`: north is −z. */
-const headingOf = ([x, z]: Place): number => (Math.atan2(x, -z) * DEGREES + 360) % 360;
-
-/** The plan direction `heading` degrees clockwise from north, one long. */
-const alongOf = (heading: number): Place => [
-  Math.sin(heading / DEGREES),
-  -Math.cos(heading / DEGREES),
-];
-
-const minus = (to: Place, from: Place): Place => [to[0] - from[0], to[1] - from[1]];
-
-/** A wall from `from` to `to`: its length, the direction along it, one long, and the direction
- * square to it that `placeRoof` turns its depth to: a quarter clockwise seen from above. */
-function wallOf(from: Place, to: Place) {
-  const [x, z] = minus(to, from);
-  const length = Math.hypot(x, z);
-  const along: Place = length > 0 ? [x / length, z / length] : [0, 0];
-  const square: Place = [-along[1], along[0]];
-
-  return { length, along, square };
-}
-
-/** How far `at` lies from the wall `from`–`to`, square to it: on its `square` side above zero. */
-function depthAt(from: Place, to: Place, at: Place): number {
-  const { square } = wallOf(from, to);
-  const [x, z] = minus(at, from);
-
-  return x * square[0] + z * square[1];
-}
-
-/** The rectangle on the wall `from`–`to` reaching `depth` square to it: its corners in the order
- * drawn. */
-function cornersOf(from: Place, to: Place, depth: number): readonly Place[] {
-  const { square } = wallOf(from, to);
-  const off = (place: Place): Place => [place[0] + square[0] * depth, place[1] + square[1] * depth];
-
-  return [from, to, off(to), off(from)];
-}
-
-/** The ready roof standing on the rectangle on the wall `from`–`to`, `depth` square to it. A
- * Satteldach's eaves run along its width, so the wall is its width; its corner is the one the
- * width runs from with the depth to its right, as `placeRoof` turns it. */
-function placing(from: Place, to: Place, depth: number): Operation {
-  const { length, along } = wallOf(from, to);
-
-  const [corner, x, z]: [Place, number, number] =
-    depth > 0 ? [from, along[0], along[1]] : [to, -along[0], -along[1]];
-
-  return {
-    op: "placeRoof",
-    roof: "satteldach",
-    corner,
-    width: length,
-    depth: Math.abs(depth),
-    eaveHeight: EAVE_HEIGHT,
-    pitch: PITCH,
-    turn: (Math.atan2(z, x) * DEGREES + 360) % 360,
-  };
-}
-
-/** `typed` where it differs from the exact `shown` by more than the box rounds, else `shown`. */
-const exactly = (typed: number, shown: number | undefined, within: number): number =>
-  shown !== undefined && Math.abs(typed - shown) <= within ? shown : typed;
-
-/** The clicks set, and what the next one sets. */
-const WAITS = ["corner", "wall", "depth"] as const satisfies readonly Waits[];
-
-/** The values of the step the `clicks` are at with the pointer at `at`, exact: the wall's length
- * and heading, or the depth. */
-function fieldsOf(clicks: readonly Place[], at: Place): readonly Field[] {
-  const [from, to] = clicks;
-
-  if (from === undefined) return [];
-
-  if (to === undefined) {
-    return [
-      { name: "length", value: Math.hypot(...minus(at, from)) },
-      { name: "direction", value: headingOf(minus(at, from)) },
-    ];
-  }
-
-  return [{ name: "depth", value: Math.abs(depthAt(from, to, at)) }];
-}
-
-/** The outline the `clicks` draw with the pointer at `at`: the wall, then the rectangle. */
-function outlineOf(clicks: readonly Place[], at: Place | undefined): readonly Place[] | undefined {
-  const [from, to] = clicks;
-
-  if (from === undefined || at === undefined) return undefined;
-
-  return to === undefined ? [from, at] : cornersOf(from, to, depthAt(from, to, at));
-}
-
-/** The wall's end `values` set from `from`, untouched ones as `exact`; none where it has no
- * length. */
-function typedEnd(
-  from: Place,
-  values: readonly number[],
-  exact: readonly number[] | undefined,
-): Place | undefined {
-  const length = exactly(values[0] ?? NaN, exact?.[0], UNTOUCHED.metres);
-  const heading = exactly(values[1] ?? NaN, exact?.[1], UNTOUCHED.degrees);
-  const along = alongOf(heading);
-
-  return length > 0 && Number.isFinite(heading)
-    ? [from[0] + along[0] * length, from[1] + along[1] * length]
-    : undefined;
+  return ground?.name === undefined ? levelOf(ray, desk) : GROUND;
 }
 
 class Drawing implements ChosenMode {
@@ -143,6 +49,12 @@ class Drawing implements ChosenMode {
   #anchor: Pixel | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
+  /** The rectangle lies on building `building`'s wall at `depth`: the mode asks whether it joins
+   * it (ADR 31 *Against a building*). */
+  #asking: { readonly building: Id; readonly depth: number } | undefined;
+  /** What the first click landed on: the ground, or a roof face of the part selected, where the
+   * rectangle is a dormer (ADR 31 *On a roof face*). */
+  #level: Level = GROUND;
   #shown: Shown = { waits: "corner" };
 
   get shown(): Shown {
@@ -164,12 +76,47 @@ class Drawing implements ChosenMode {
   }
 
   escape(): boolean {
+    if (this.#asking !== undefined) {
+      this.#asking = undefined;
+      this.#refresh();
+
+      return true;
+    }
+
     if (this.#clicks.length === 0) return false;
 
     this.#clicks = this.#clicks.slice(0, -1);
     this.#refresh();
 
     return true;
+  }
+
+  /** "Zum Haus hinzufügen?" answered: the rectangle asked about placed again, a part of the
+   * building it stands against or a building of its own. The mode takes the answers alone. */
+  act(action: string, desk: Desk): boolean {
+    if (!isJoining(action)) return false;
+
+    const asking = this.#asking;
+    const [from, to] = this.#clicks;
+
+    this.#asking = undefined;
+
+    if (asking !== undefined && from !== undefined && to !== undefined) {
+      const join = action === "join";
+      const against = { building: asking.building, join };
+      const answer = desk.steps.answer({ ...placing(from, to, asking.depth), against });
+
+      if (answer !== undefined) this.#done(answer, join ? asking.building : undefined, desk);
+    }
+
+    this.#refresh();
+
+    return true;
+  }
+
+  forget(): void {
+    this.#asking = undefined;
+    this.#refresh();
   }
 
   /** A typed wall sets its end; a typed depth stands the building, on the pointer's side. */
@@ -191,7 +138,8 @@ class Drawing implements ChosenMode {
 
   #typedWall(values: readonly number[]): void {
     const [from] = this.#clicks;
-    const end = from && typedEnd(from, values, this.#exact());
+    const typed = from && typedEnd(from, values, this.#exact());
+    const end = typed && this.#alongEave(typed);
 
     if (from !== undefined && end !== undefined) this.#clicks = [from, end];
   }
@@ -213,6 +161,9 @@ class Drawing implements ChosenMode {
   /** A release ends the press: a click where it is let go on the ground. */
   #released(input: Pointed, desk: Desk): void {
     this.#held = undefined;
+    this.#asking = undefined;
+
+    if (this.#clicks.length === 0) this.#level = levelAt(input, desk);
 
     const at = this.#placed(input, desk);
 
@@ -239,30 +190,66 @@ class Drawing implements ChosenMode {
     this.#anchor = pixel;
   }
 
-  /** Stands the building on the wall drawn, `depth` square to it, and selects it; refused, the
-   * wall stays. */
+  /** Stands the building on the wall drawn, `depth` square to it, or a dormer where the clicks
+   * are on a roof face, and selects it; refused, the wall stays. */
   #build(depth: number, desk: Desk): void {
     const [from, to] = this.#clicks;
+    const { standing } = this.#level;
 
     if (from === undefined || to === undefined) return;
 
-    const answer = desk.steps.answer(placing(from, to, depth));
+    if (standing !== "ground" && "face" in standing) this.#dormer(standing.face, depth, desk);
+    else this.#building(placing(from, to, depth), depth, desk);
+  }
 
-    if (answer === undefined) return;
+  /** A dormer over the rectangle on roof face `face`, selected. */
+  #dormer(face: Id, depth: number, desk: Desk): void {
+    const [from, to] = this.#clicks;
+    const answer = from && to && desk.steps.answer(dormerOn(face, from, to, depth));
+
+    if (answer !== undefined) this.#done(answer, desk.known.buildingOf(face), desk);
+  }
+
+  /** The building `operation` stands, selected; against another building's wall, the mode asks
+   * first whether it joins it. */
+  #building(operation: Operation, depth: number, desk: Desk): void {
+    const answer = desk.steps.attempt(operation, "against_building");
+    const [building] = answer !== undefined && "code" in answer ? answer.ids : [];
+
+    if (building !== undefined) this.#asking = { building, depth };
+    else if (answer !== undefined && !("code" in answer)) this.#done(answer, undefined, desk);
+  }
+
+  /** The building stood: the clicks go, and what it made is selected, else the building its new
+   * part is of, as the filter picks. */
+  #done(answer: Answer, on: Id | undefined, desk: Desk): void {
+    const made = on === undefined ? madeBy(answer) : partMadeOn(answer, on);
 
     this.#clicks = [];
     this.#anchor = undefined;
-    desk.take(madeBy(answer).filter(({ kind }) => desk.filter.pickable.includes(kind)));
+    desk.take(made.filter(({ kind }) => desk.filter.pickable.includes(kind)).slice(0, 1));
   }
 
-  /** The ground at `ray`, snapped unless Alt is held: from the wall's start, then from its end
-   * and square to the wall. */
+  /** `at` on a roof face taken onto the line along its eave from the wall's start; elsewhere as
+   * it is. */
+  #alongEave(at: Place): Place {
+    const [from] = this.#clicks;
+    const { eave } = this.#level;
+
+    return from && eave ? alongLine(from, eave, at) : at;
+  }
+
+  /** The level at `ray`, snapped unless Alt is held: from the wall's start, along a face's eave,
+   * then from its end and square to the wall. */
   #placed({ ray, modifiers }: Pointed, desk: Desk): Snapped | undefined {
     const [from, to] = this.#clicks;
     const last = to ?? from;
-    const at = penned(ray, GROUND, desk, { off: modifiers.alt, ...(last && { from: last }) });
+    const level = from === undefined ? levelAt({ ray, modifiers }, desk) : this.#level;
+    const at = penned(ray, level, desk, { off: modifiers.alt, ...(last && { from: last }) });
 
-    if (at === undefined || from === undefined || to === undefined) return at;
+    if (at === undefined || from === undefined) return at;
+
+    if (to === undefined) return { ...at, place: this.#alongEave(at.place) };
 
     const { square } = wallOf(from, to);
     const depth = depthAt(from, to, at.place);
@@ -270,7 +257,29 @@ class Drawing implements ChosenMode {
     return { ...at, place: [to[0] + square[0] * depth, to[1] + square[1] * depth] };
   }
 
+  /** The outline's height on a roof face; none on the ground. */
+  #height(): { readonly height?: number } {
+    return this.#level.standing === "ground" ? {} : { height: this.#level.height };
+  }
+
   #refresh(): void {
+    const [from, to] = this.#clicks;
+    const asking = this.#asking;
+
+    if (asking !== undefined && from !== undefined && to !== undefined) {
+      this.#shown = {
+        rectangle: { corners: cornersOf(from, to, asking.depth) },
+        asking: true,
+      };
+
+      return;
+    }
+
+    this.#refreshed();
+  }
+
+  /** What the clicks and the pointer show while nothing is asked. */
+  #refreshed(): void {
     const at = this.#pointed?.at.place;
     const outline = outlineOf(this.#clicks, at);
     const fields = at === undefined ? [] : fieldsOf(this.#clicks, at);
@@ -279,7 +288,7 @@ class Drawing implements ChosenMode {
 
     this.#shown = {
       waits: WAITS[this.#clicks.length] ?? "corner",
-      ...(outline && { rectangle: { corners: outline } }),
+      ...(outline && { rectangle: { corners: outline, ...this.#height() } }),
       ...(anchor && fields.length > 0 && { values: { at: anchor, fields } }),
       ...(snap && this.#pointed && { snap: { at: this.#pointed.pixel, name: snap } }),
     };

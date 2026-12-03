@@ -243,6 +243,21 @@ pub fn shared(one: &[Flat], other: &[Flat]) -> bool {
     })
 }
 
+/// Whether two sides lie on one line, to a nanometre, and along each other for more than a
+/// nanometre: wall on wall, not a corner on a corner.
+pub fn along(one: [Flat; 2], other: [Flat; 2]) -> bool {
+    let long = length(one[0], one[1]);
+    let [near, far] = other.map(|[x, z]| [x - one[0][0], z - one[0][1]]);
+    let on = |to: Flat| span(to, run(one)).abs() <= NEAR * long;
+    let (first, last) = {
+        let [a, b] = [share(one, other[0]), share(one, other[1])];
+
+        (a.min(b).max(0.0), a.max(b).min(1.0))
+    };
+
+    long > 0.0 && on(near) && on(far) && (last - first) * long > NEAR
+}
+
 /// Whether two sides that share no corner have a place in common.
 pub fn crosses(one: [Flat; 2], other: [Flat; 2]) -> bool {
     let [[ax, az], [bx, bz]] = [run(one), run(other)];
