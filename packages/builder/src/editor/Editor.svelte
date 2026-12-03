@@ -134,6 +134,9 @@
     () => view?.built,
   );
 
+  /** The canvases' frame: the menu opened from the inspector is placed in it. */
+  let area = $state<HTMLElement>();
+
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
 
@@ -315,6 +318,7 @@
 <div class={["relative flex overflow-clip", BUILDER_SIZE]}>
   <div
     class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
+    bind:this={area}
     {@attach mount}
   >
     {#each canvases as name (name)}
@@ -372,6 +376,15 @@
       onact={act}
       onenter={enter}
       onselect={select}
+      onhover={(id) => {
+        editor?.over(id);
+      }}
+      onmenu={(button) => {
+        const box = area?.getBoundingClientRect();
+
+        if (box !== undefined)
+          editor?.menu([Math.min(button.left - box.left, box.width - 4), button.bottom - box.top]);
+      }}
     />
   {/if}
 </div>

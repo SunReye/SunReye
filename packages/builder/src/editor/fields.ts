@@ -20,6 +20,8 @@ export type Typed = "eaveHeight" | "pitch" | "setback" | "tilt" | "spacing";
 /** One row: a number shown with `digits` decimals, typed into where it has a field. */
 export interface Shown {
   readonly label: string;
+  /** Said in place of the number: "gemischt" where the faces share no pitch. */
+  readonly text?: string;
   readonly field?: Field;
   readonly value: number;
   readonly digits: number;
@@ -29,6 +31,8 @@ export interface Shown {
 export interface Group {
   readonly title: string;
   readonly rows: readonly Shown[];
+  /** A turn to make follows the rows: two quarter turns and an exact angle. */
+  readonly turn?: true;
 }
 
 const metres = (label: string, value: number, field?: Field): Shown => ({
@@ -37,6 +41,15 @@ const metres = (label: string, value: number, field?: Field): Shown => ({
   digits: 2,
   unit: "m",
   ...(field !== undefined && { field }),
+});
+
+/** The pitch its roof faces share, read only; "mixed" where they differ. */
+const pitchOf = (pitch: number | "mixed"): Shown => ({
+  label: m.editor_roof_pitch(),
+  value: pitch === "mixed" ? 0 : pitch,
+  digits: 1,
+  unit: "°",
+  ...(pitch === "mixed" && { text: m.editor_mixed() }),
 });
 
 /** A building's or part's length and width, and its eave and ridge heights. */
@@ -54,14 +67,14 @@ function sizeOf({ values }: Inspected, measured: Measured | undefined): Shown[] 
           metres(m.editor_ridge_height(), values.ridgeHeight),
         ]
       : []),
+    ...(measured?.pitch === undefined ? [] : [pitchOf(measured.pitch)]),
   ];
 }
 
-/** Where a building or part stands, and a turn to make: none is stored, so it shows 0. */
+/** Where a building or part stands. */
 const placeOf = ({ east, south }: Measured): Shown[] => [
   { label: m.editor_field_east(), field: "east", value: east, digits: 2, unit: "m" },
   { label: m.editor_field_south(), field: "south", value: south, digits: 2, unit: "m" },
-  { label: m.editor_turn_by(), field: "turn", value: 0, digits: 1, unit: "°" },
 ];
 
 /** An opening's width, height and sill, each typed as Resize sizes it. */
@@ -202,6 +215,8 @@ export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] 
 
   return [
     ...(size.length > 0 ? [{ title: m.editor_size(), rows: size }] : []),
-    ...(own === undefined ? [] : [{ title: m.editor_place(), rows: placeOf(own) }]),
+    ...(own === undefined
+      ? []
+      : [{ title: m.editor_place(), rows: placeOf(own), turn: true as const }]),
   ];
 }

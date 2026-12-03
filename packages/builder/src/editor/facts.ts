@@ -1,8 +1,7 @@
 // The one fact a list row carries in place of a chevron (ADR 31 *Lists*, #1025), and where an
 // opening stands on its building: which wall, how far along it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Engine, Id, Reading } from "@sunreye/scene";
-import { footprintOf } from "./measures.ts";
+import type { Id, Reading } from "@sunreye/scene";
 
 /** A size in metres, or how many. */
 export type Fact = { readonly size: readonly [number, number] } | { readonly count: number };
@@ -25,7 +24,7 @@ export interface Openings {
 }
 
 /** The side a wall running `along` faces, seen from outside: x east, z south. */
-export function facing([east, south]: readonly [number, number]): Direction {
+function facing([east, south]: readonly [number, number]): Direction {
   // The wall's outward normal is (-south, east), as `along` runs to the viewer's right.
   const [x, z] = [-south, east];
 
@@ -50,16 +49,6 @@ export function openingsOf(reading: Reading): ReadonlyMap<Id, Openings> {
   }
 
   return found;
-}
-
-/** A building's footprint as a fact: none for a drawing. */
-export function footprintFact(
-  engine: Pick<Engine, "read">,
-  building: Id,
-): { readonly size: readonly [number, number] } | undefined {
-  const size = footprintOf(engine, building);
-
-  return size === undefined ? undefined : { size };
 }
 
 /** Pitches closer than this, in degrees, are one. */

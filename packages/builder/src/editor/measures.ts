@@ -102,7 +102,7 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
   const reading = one.kind === "building" ? stood.all : stood.parts.get(one.id);
   const centre = reading && middleOf(reading);
 
-  if (centre === undefined) return undefined;
+  if (reading === undefined || centre === undefined) return undefined;
 
   const handles = sizers(stood);
   const [length, width] = [sideAlong(handles, 0), sideAlong(handles, 2)];

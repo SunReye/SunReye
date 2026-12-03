@@ -5,7 +5,7 @@ import type { Wall } from "./facts.ts";
 import type { Row } from "./listing.ts";
 
 /** The kinds a building lists by count, in the order it lists them. */
-export const COUNTED = ["face", "dormer", "opening", "balcony"] as const;
+const COUNTED = ["face", "dormer", "opening", "balcony"] as const;
 
 export type Counted = (typeof COUNTED)[number];
 
@@ -27,7 +27,7 @@ function countedAs({ kind, name }: Row): Counted | undefined {
 }
 
 /** The rows listed under the building `id`: those after its row up to the next building's. */
-export function under(listed: readonly Row[], id: Id): readonly Row[] {
+function under(listed: readonly Row[], id: Id): readonly Row[] {
   const at = listed.findIndex((row) => row.depth === 0 && row.id === id);
 
   if (at < 0) return [];
@@ -72,7 +72,7 @@ export interface Walled {
 }
 
 /** `rows` as they follow along their walls: one run for each wall, in the order they come. */
-export function wallsOf(rows: readonly Row[]): readonly Walled[] {
+export function walledOf(rows: readonly Row[]): readonly Walled[] {
   const runs: { wall: Wall; rows: Row[] }[] = [];
 
   for (const row of rows) {

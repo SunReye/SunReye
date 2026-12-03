@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening } from "./canvas.harness.ts";
+import { addOnHouse, chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -54,13 +54,15 @@ async function opened(): Promise<void> {
 
 const field = (name: string) => page.getByRole("textbox", { name, exact: true });
 
+/** Waits for the page the field is on to be the only one: the one before slides away. */
+const alone = (name: string) => expect.poll(() => field(name).elements().length).toBe(1);
+
 /** Types `value` into the field `name` and leaves it. */
 async function typed(name: string, value: string): Promise<void> {
+  await alone(name);
   await userEvent.fill(field(name), value);
   await userEvent.keyboard("{Tab}");
 }
-
-const adds = () => page.getByRole("region", { name: "An der Wand hinzufügen" });
 
 afterEach(async () => {
   localStorage.clear();
@@ -72,8 +74,7 @@ test("the Buildings level adds an opening, picked at once, and lists it under it
   await opened();
   await chooseLevel("Gebäude");
 
-  await expect.element(adds().getByRole("button", { name: "Garagentor" })).toBeVisible();
-  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+  await addOnHouse("Haustür");
 
   // In its usual size, on the ground.
   await expect.element(page.getByRole("heading", { name: "Haustür 1" })).toBeVisible();
@@ -83,14 +84,14 @@ test("the Buildings level adds an opening, picked at once, and lists it under it
 
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Haustür 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Fenster und Türen 1/u })).toBeVisible();
 });
 
 test("an opening's width typed is taken, and a door's sill is refused with its reason", async () => {
   await page.viewport(1280, 800);
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+  await addOnHouse("Haustür");
   await typed("Breite", "1,2");
 
   await expect.element(field("Breite")).toHaveValue("1,20");
@@ -120,7 +121,8 @@ test("Ctrl+C and Ctrl+V stay a text field's while it has the focus, and off it a
   await page.viewport(1280, 800);
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+  await addOnHouse("Haustür");
+  await alone("Breite");
   await userEvent.click(field("Breite"));
   await userEvent.keyboard("{Control>}c{/Control}{Control>}v{/Control}");
 
@@ -138,7 +140,7 @@ test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dun
   await page.viewport(1280, 800);
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+  await addOnHouse("Haustür");
 
   const light = page.getByRole("group", { name: "Nachtlicht" });
 
@@ -150,7 +152,7 @@ test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dun
   // Back on the Buildings level once the door's page has slid away.
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
   await expect.element(page.getByRole("heading", { name: "Haustür 1" })).not.toBeInTheDocument();
-  await userEvent.click(adds().getByRole("button", { name: "Garagentor" }));
+  await addOnHouse("Garagentor");
 
   await expect.element(page.getByRole("heading", { name: "Garagentor 1" })).toBeVisible();
   await expect.element(light).not.toBeInTheDocument();

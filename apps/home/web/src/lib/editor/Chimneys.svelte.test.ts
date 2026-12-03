@@ -10,7 +10,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, plusAdd } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -78,9 +78,7 @@ test("a selected roof face adds a chimney, picked at once, and its depth typed i
   await page.viewport(1280, 800);
   await opened();
   await faced();
-  await userEvent.click(
-    page.getByRole("region", ADDS).getByRole("button", { name: "Schornstein" }),
-  );
+  await plusAdd("Schornstein");
 
   await expect.element(page.getByRole("heading", { name: "Schornstein 1" })).toBeVisible();
   await expect.element(field("Breite")).toHaveValue("0,60");
@@ -113,9 +111,7 @@ test("a selected roof face adds a roof window, picked at once, and its length ty
   await page.viewport(1280, 800);
   await opened();
   await faced();
-  await userEvent.click(
-    page.getByRole("region", ADDS).getByRole("button", { name: "Dachflächenfenster" }),
-  );
+  await plusAdd("Dachflächenfenster");
 
   await expect.element(page.getByRole("heading", { name: "Dachflächenfenster 1" })).toBeVisible();
   await expect.element(field("Breite")).toHaveValue("0,78");

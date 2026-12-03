@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 import type { Call } from "../../../../../../packages/builder/src/editor/observed.ts";
 import { bench, clickAt, key, made, saved } from "./editor.harness.ts";
 import { A } from "./selecting.harness.ts";
-import { QUARTER } from "../../../../../../packages/builder/src/editor/fields.ts";
+import { groupsOf, QUARTER } from "../../../../../../packages/builder/src/editor/fields.ts";
 import { sharedPitch } from "../../../../../../packages/builder/src/editor/facts.ts";
 import { documentOf } from "./editor.harness.ts";
 import { GABLE } from "./openings.harness.ts";
@@ -217,4 +217,37 @@ test("in Select the quarter turns are clockwise seen from above, east towards so
     x,
     z,
   ]);
+});
+
+test("in Select a part's page has the size with its pitch, and the place with a turn to make", () => {
+  const { editor } = bench(gabled());
+
+  clickAt(editor, ON_GABLED);
+
+  const [one] = editor.view.inspected;
+  const [size, place] = one === undefined ? [] : groupsOf(one, editor.view.measured);
+
+  expect(size?.rows.map(({ label }) => label)).toEqual([
+    "Länge",
+    "Breite",
+    "Traufhöhe",
+    "Firsthöhe",
+    "Dachneigung",
+  ]);
+  expect(size?.rows.at(-1)).toMatchObject({ unit: "°" });
+  expect(size?.rows.at(-1)?.value).toBeCloseTo(36.87, 2);
+  // The turn is two buttons and a field, not a row of numbers.
+  expect(place?.rows.map(({ label }) => label)).toEqual(["Ost", "Süd"]);
+  expect(place).toMatchObject({ turn: true });
+});
+
+test("in Select roof faces of different pitches show the pitch as mixed", () => {
+  const { editor } = bench(documentOf(GABLE, { op: "setPitch", face: GABLED.faces[0], pitch: 20 }));
+
+  clickAt(editor, ON_GABLED);
+
+  const [one] = editor.view.inspected;
+  const [size] = one === undefined ? [] : groupsOf(one, editor.view.measured);
+
+  expect(size?.rows.at(-1)).toMatchObject({ label: "Dachneigung", text: "gemischt" });
 });

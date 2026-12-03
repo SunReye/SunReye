@@ -10,6 +10,13 @@ export const shownNumber = (value: number, digits: number): string =>
     useGrouping: false,
   }).format(value);
 
+/** A typed number: a decimal comma as a point; none where it is no number. */
+export function typedNumber(text: string): number | undefined {
+  const value = Number(text.trim().replace(",", "."));
+
+  return text.trim() === "" || !Number.isFinite(value) ? undefined : value;
+}
+
 /** Energy in Wh as kWh in the language spoken: whole above 100 kWh, else to a tenth. */
 export function energyText(wh: number): string {
   const kwh = wh / 1000;

@@ -1,60 +1,70 @@
 <!--
-  A row of EditorList a filter picks: its name beside what is amiss with it, a click selecting its
-  object, and a button removing it where its device is gone.
+  A row of a list (ADR 35 *The inspector*, #1025): 36 px, 44 px on touch, its name and one fact in
+  place of a chevron, an icon on a top-level row only. A selected object's row is marked and
+  scrolled to; the pointer over it outlines its object. A row that opens a list of its own shows
+  a chevron after its fact.
 -->
 <script lang="ts">
-  import type { Id } from "@sunreye/scene";
-  import { Button } from "@sunreye/ui/button";
-  import DrillRow from "../components/drill-in/drill-row.svelte";
-  import { m } from "../paraglide/messages.js";
-  import { ROW_ICONS } from "./icons.ts";
-  import type { Row } from "./listing.ts";
-  import { rowWords } from "./row-words.ts";
+  import type { Component } from "svelte";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
 
   let {
-    row,
-    onselect,
-    onremove,
+    label,
+    fact,
+    icon,
+    nested = false,
+    marked = false,
+    opens = false,
+    onclick,
+    onhover,
   }: {
-    row: Row;
-    onselect: (id: Id) => void;
-    onremove: (id: Id) => void;
+    label: string;
+    fact?: string | undefined;
+    /** Top-level rows only. */
+    icon?: Component<{ class?: string }> | undefined;
+    /** It stands under a row above it. */
+    nested?: boolean;
+    /** Its object is the one selected. */
+    marked?: boolean;
+    /** A list of its own opens from it. */
+    opens?: boolean;
+    onclick: () => void;
+    /** The pointer came over the row (true) or left it. */
+    onhover: (over: boolean) => void;
   } = $props();
 
-  /** What a row says beside its name: its device is gone, or it needs a new place. */
-  const summaryOf = ({ deviceGone, needsNewPlace }: Row): string | undefined => {
-    if (deviceGone === true) return m.editor_equipment_device_gone();
-
-    return needsNewPlace === true ? m.editor_needs_new_place() : undefined;
+  /** A marked row is brought into view. */
+  const reveal = (node: HTMLElement): void => {
+    if (marked) node.scrollIntoView({ block: "nearest" });
   };
-
-  const summary = $derived(summaryOf(row));
 </script>
 
-<div class={["flex items-center", row.depth === 1 && "pl-6"]}>
-  <div class="min-w-0 flex-1">
-    <DrillRow
-      group={{
-        id: String(row.id),
-        label: rowWords(row),
-        icon: ROW_ICONS[row.name],
-        ...(summary !== undefined && { summary }),
-      }}
-      onclick={() => {
-        onselect(row.id);
-      }}
-    />
-  </div>
-  {#if row.deviceGone === true}
-    <Button
-      variant="ghost"
-      size="sm"
-      class="mr-2"
-      onclick={() => {
-        onremove(row.id);
-      }}
-    >
-      {m.editor_equipment_remove()}
-    </Button>
+<button
+  type="button"
+  {@attach reveal}
+  aria-current={marked ? "true" : undefined}
+  class={[
+    "flex min-h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-accent/60 touch:min-h-11",
+    nested && "pl-9",
+    marked && "bg-accent text-accent-foreground",
+  ]}
+  {onclick}
+  onpointerenter={(event) => {
+    if (event.pointerType !== "touch") onhover(true);
+  }}
+  onpointerleave={() => {
+    onhover(false);
+  }}
+>
+  {#if icon !== undefined}
+    {@const Icon = icon}
+    <Icon class="size-4 shrink-0 text-muted-foreground" />
   {/if}
-</div>
+  <span class="min-w-0 flex-1 truncate">{label}</span>
+  {#if fact !== undefined}
+    <span class="shrink-0 text-muted-foreground tabular-nums">{fact}</span>
+  {/if}
+  {#if opens}
+    <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+  {/if}
+</button>

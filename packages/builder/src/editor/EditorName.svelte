@@ -27,15 +27,12 @@
   }
 </script>
 
-<div class="flex flex-col gap-1.5">
-  <h3 class="px-1 text-xs font-medium text-muted-foreground">{m.editor_properties()}</h3>
-  <Input
-    aria-label={m.editor_property_name()}
-    placeholder={m.editor_property_unnamed()}
-    maxlength={80}
-    value={name ?? ""}
-    onchange={(event) => {
-      void rename(event);
-    }}
-  />
-</div>
+<Input
+  aria-label={m.editor_property_name()}
+  placeholder={m.editor_property_unnamed()}
+  maxlength={80}
+  value={name ?? ""}
+  onchange={(event) => {
+    void rename(event);
+  }}
+/>

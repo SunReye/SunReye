@@ -47,7 +47,7 @@ afterEach(async () => {
 });
 
 /** A row of the level's list: the sheet's body, which a peeking sheet holds inert. */
-const row = () => page.getByRole("button", { name: "Gebäude 1" });
+const row = () => page.getByRole("button", { name: /^Haus\b/u });
 
 const grip = () => page.getByRole("button", { name: "Inspektor aufziehen" });
 

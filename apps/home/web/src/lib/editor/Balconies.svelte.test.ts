@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening } from "./canvas.harness.ts";
+import { addOnHouse, chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -60,8 +60,6 @@ async function typed(name: string, value: string): Promise<void> {
   await userEvent.keyboard("{Tab}");
 }
 
-const adds = () => page.getByRole("region", { name: "An der Wand hinzufügen" });
-
 afterEach(async () => {
   localStorage.clear();
   await page.viewport(414, 896);
@@ -71,7 +69,7 @@ test("the Buildings level adds a balcony, picked at once, and lists it under its
   await page.viewport(1280, 800);
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
+  await addOnHouse("Balkon");
 
   // In its usual size, its floor low enough that its railing stays under the gable's edge (#953).
   await expect.element(page.getByRole("heading", { name: "Balkon 1" })).toBeVisible();
@@ -82,14 +80,14 @@ test("the Buildings level adds a balcony, picked at once, and lists it under its
 
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Balkon 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Balkone 1/u })).toBeVisible();
 });
 
 test("a balcony's depth typed is taken, and a floor above the eave is refused with its reason", async () => {
   await page.viewport(1280, 800);
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
+  await addOnHouse("Balkon");
   await typed("Tiefe", "1,5");
 
   await expect.element(field("Tiefe")).toHaveValue("1,50");

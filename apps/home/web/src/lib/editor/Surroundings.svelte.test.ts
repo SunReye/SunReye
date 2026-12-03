@@ -48,8 +48,6 @@ test("the Buildings level has none of the host's action", async () => {
 
   await chooseLevel("Gebäude");
 
-  await expect
-    .element(page.getByRole("button", { name: "Gebäude 1" }).or(page.getByRole("heading").first()))
-    .toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Gebäude", exact: true })).toBeVisible();
   expect(page.getByRole("button", { name: "Host action" }).query()).toBeNull();
 });

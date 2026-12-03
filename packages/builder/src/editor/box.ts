@@ -40,7 +40,7 @@ function inside(positions: ArrayLike<number>, { from, to }: Box, seen: Seen): bo
 }
 
 /** Those of `ids` whose meshes show wholly inside `box`; one without a mesh is in none. */
-export function boxed(
+function boxed(
   engine: Pick<Engine, "read">,
   ids: readonly Id[],
   box: Box,

@@ -2,7 +2,8 @@
 // footprint, its openings by wall and along it, and its one part folded into it; and the rows each
 // level lists under its buildings.
 import type { Element, Engine, Id } from "@sunreye/scene";
-import { footprintFact, openingsOf, type Openings } from "./facts.ts";
+import { openingsOf, type Openings } from "./facts.ts";
+import { footprintOf } from "./measures.ts";
 import type { Kind } from "./filter.ts";
 import type { Row, RowName, Under } from "./listing.ts";
 import { counter } from "./plain-rows.ts";
@@ -112,6 +113,16 @@ export function builtOf(
       ...rows,
     ];
   });
+}
+
+/** A building's footprint as a fact: none for a drawing. */
+function footprintFact(
+  engine: Pick<Engine, "read">,
+  building: Id,
+): { readonly size: readonly [number, number] } | undefined {
+  const size = footprintOf(engine, building);
+
+  return size === undefined ? undefined : { size };
 }
 
 /** A building's row with what its reading adds, and the rows under it. */
