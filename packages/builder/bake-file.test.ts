@@ -1,0 +1,98 @@
+// The occlusion bake's file (ADR 35 Occlusion bake): an 8-bit grey PNG of 1024², carrying the
+// fingerprint of the atlas it was baked on, so a view whose atlas differs takes none of it.
+import { expect, test } from "bun:test";
+import { inflateSync } from "node:zlib";
+import { BoxGeometry, Mesh } from "three";
+import { encoded, fingerprint } from "./src/scene/bake-file.ts";
+import { atlas, SIDE, type Atlas } from "./src/scene/occlusion-bake.ts";
+
+function wall(x: number): Mesh {
+  const standing = new Mesh(new BoxGeometry(4, 3, 0.3));
+
+  standing.position.set(x, 1.5, 0);
+  standing.updateMatrixWorld();
+
+  return standing;
+}
+
+/** `laid` with one corner of its ground's `uv1` moved by `by` in u. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js geometry, cloned.
+function moved(laid: Atlas, by: number): Atlas {
+  const ground = laid.ground.clone();
+  const uv = ground.getAttribute("uv1");
+
+  uv.setX(0, uv.getX(0) + by);
+
+  return { ...laid, ground };
+}
+
+interface Chunk {
+  readonly type: string;
+  readonly data: Uint8Array;
+  readonly crc: number;
+}
+
+function chunksOf(png: Uint8Array): Chunk[] {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const chunks: Chunk[] = [];
+
+  for (let at = 8; at < png.length;) {
+    const length = view.getUint32(at);
+    const type = new TextDecoder().decode(png.subarray(at + 4, at + 8));
+
+    chunks.push({
+      type,
+      data: png.subarray(at + 8, at + 8 + length),
+      crc: view.getUint32(at + 8 + length),
+    });
+    at += 12 + length;
+  }
+
+  return chunks;
+}
+
+test("the same meshes laid again give the same fingerprint", async () => {
+  const walls = { receivers: [wall(0), wall(6)], occluders: [] };
+
+  expect(await fingerprint(atlas(walls))).toBe(await fingerprint(atlas(walls)));
+  expect(await fingerprint(atlas(walls))).toMatch(/^[0-9a-f]{64}$/u);
+});
+
+test("a uv moved by under an eighth of a texel keeps the fingerprint, by a texel changes it", async () => {
+  const laid = atlas({ receivers: [wall(0)], occluders: [] });
+  const kept = await fingerprint(laid);
+
+  expect(await fingerprint(moved(laid, 0.01 / SIDE))).toBe(kept);
+  expect(await fingerprint(moved(laid, 1 / SIDE))).not.toBe(kept);
+});
+
+test("the map is an 8-bit grey PNG of 1024², the fingerprint in its text, its top row v = 1", async () => {
+  // Each map row r reads r: row 0 is v = 0, the bottom of the picture.
+  const map = Uint8Array.from({ length: SIDE * SIDE }, (_, i) => Math.floor(i / SIDE) % 256);
+  const png = await encoded(map, "ab".repeat(32));
+  const chunks = chunksOf(png);
+  const header = chunks[0]?.data ?? new Uint8Array();
+  const sides = new DataView(header.buffer, header.byteOffset, header.byteLength);
+
+  expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(chunks.map(({ type }) => type)).toEqual(["IHDR", "tEXt", "IDAT", "IEND"]);
+  // Width, height; bit depth 8, colour type 0 (grey), deflate, filtering 0, no interlace.
+  expect([sides.getUint32(0), sides.getUint32(4), ...header.subarray(8)]).toEqual([
+    1024, 1024, 8, 0, 0, 0, 0,
+  ]);
+  expect(new TextDecoder().decode(chunks[1]?.data)).toBe(`sunreye-atlas\0${"ab".repeat(32)}`);
+
+  for (const { type, data, crc } of chunks)
+    expect(crc).toBe(Bun.hash.crc32(new Uint8Array([...new TextEncoder().encode(type), ...data])));
+
+  const rows = inflateSync(chunks[2]?.data ?? new Uint8Array());
+
+  expect(rows).toHaveLength(SIDE * (SIDE + 1));
+  // No filter on any row; the top row is the map's last, the bottom its first.
+  expect([
+    rows[0],
+    rows[1],
+    rows[(SIDE - 1) * (SIDE + 1)],
+    rows[(SIDE - 1) * (SIDE + 1) + 1],
+  ]).toEqual([0, 1023 % 256, 0, 0]);
+});
