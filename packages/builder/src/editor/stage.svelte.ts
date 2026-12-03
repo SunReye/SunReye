@@ -143,6 +143,12 @@ export class Stage {
     return this.#moves.looping;
   }
 
+  /** An occlusion bake is drawn over the model, or no longer: live occlusion is off while it is
+   * (ADR 35). */
+  baked(shown: boolean): void {
+    this.#opened.bake(shown);
+  }
+
   dispose(): void {
     this.#moves.dispose();
     this.#burst.rest();

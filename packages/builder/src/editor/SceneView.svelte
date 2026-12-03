@@ -15,7 +15,13 @@
   import type { Pixel, Vec3 } from "./camera.ts";
   import type { LiveLines } from "./flow-draw.ts";
   import type { SceneObjects } from "./scene-objects.ts";
-  import { viewed, type BodyReader, type SceneFailure, type Viewing } from "./viewing.ts";
+  import {
+    viewed,
+    type BakeReader,
+    type BodyReader,
+    type SceneFailure,
+    type Viewing,
+  } from "./viewing.ts";
 
   let {
     wasm,
@@ -26,6 +32,7 @@
     locked = false,
     connected = [],
     body,
+    bake,
     flows,
     shares,
     onobjects,
@@ -50,6 +57,9 @@
     connected?: readonly number[];
     /** Reads an uploaded car body. */
     body?: BodyReader | undefined;
+    /** Reads the scene's occlusion bake by its key, read once as the canvas is made; none draws
+     * live occlusion (ADR 35). */
+    bake?: BakeReader | undefined;
     /** Each flow line's live state, by what it runs from; none leaves them resting. */
     flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
     /** Each string's share of its peak, 0 to 1, lighting its modules; none, or a string left
@@ -75,7 +85,7 @@
   let drawn = $state(false);
 
   function mount(canvas: HTMLCanvasElement) {
-    const made = untrack(() => viewed(canvas, { wasm, document: stored, kept, plant }));
+    const made = untrack(() => viewed(canvas, { wasm, document: stored, kept, plant, bake }));
 
     if (made === "webgl2" || made === "failed") {
       untrack(() => onerror?.(made));

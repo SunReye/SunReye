@@ -6,8 +6,8 @@
 import { openEngine, type Engine, type FlowLine, type Id } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
 import { motion } from "../motion/tier.svelte.ts";
-import { shown } from "./canvas-drawn.ts";
-import { flown } from "./canvases.ts";
+import { ShownBake } from "./baked.ts";
+import { flown, shown } from "./canvas-drawn.ts";
 import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
@@ -27,10 +27,15 @@ export interface Viewed {
   /** The plant's devices by id: an equipment object of another is not drawn. None knows every
    * device, as where they could not be read. */
   readonly plant?: ReadonlySet<number> | undefined;
+  /** Reads the scene's occlusion bake (ADR 35); none draws live occlusion. */
+  readonly bake?: BakeReader | undefined;
 }
 
 /** An uploaded car body's bytes by id; none where it cannot be read. */
 export type BodyReader = (id: string) => Promise<ArrayBuffer | undefined>;
+
+/** A stored occlusion bake's bytes by the scene's bake key; none where there is none. */
+export type BakeReader = (key: string) => Promise<ArrayBuffer | undefined>;
 
 export interface Viewing extends Hosting {
   /** Keeps the pointers from the camera, or gives them back. */
@@ -95,6 +100,12 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
     return "failed";
   }
 
+  let stopped = false;
+  const bake = new ShownBake(renderer);
+
+  // A bake that cannot be read leaves live occlusion: nothing to tell.
+  baked(bake, engine, stored.bake, () => !stopped).catch(() => null);
+
   // No menu opens here, so a finger held is never a long press: a slow drag still turns the camera.
   const stops = [shown(editor, renderer, canvas, NO_ZONES), flown(editor, false)];
   let unwatch: (() => void) | undefined;
@@ -111,11 +122,27 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
       unwatch = locked ? undefined : watchPointers(canvas, editor, "main", () => {});
     },
     stop: () => {
+      stopped = true;
+      bake.drop();
       unwatch?.();
 
       for (const stop of stops) stop();
     },
   };
+}
+
+/** Draws the bake `read` has for the scene `engine` holds while the view is `live`; where it has
+ * none, or one of another atlas, or bytes that are no bake, live occlusion draws as before. */
+async function baked(
+  bake: ShownBake,
+  engine: Readonly<Engine>,
+  reader: BakeReader | undefined,
+  live: () => boolean,
+): Promise<void> {
+  const key = engine.bakeKey();
+  const png = reader === undefined || key instanceof Object ? undefined : await reader(key);
+
+  if (png !== undefined && live()) await bake.show(png);
 }
 
 const HIDDEN: Flowing = { colour: "", way: "hidden", width: 0, opacity: 0, dur: 1 };
