@@ -39,7 +39,7 @@ function corners(geometry: BufferGeometry, steps: number): number[] {
 
 /** `map`, a square (row 0 at v = 0, `bake`'s order), as the PNG stored: rows top-down, so its top
  * is v = 1. */
-export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Array> {
+export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Array<ArrayBuffer>> {
   const side = Math.round(Math.sqrt(map.length));
   const rows = new Uint8Array(side * (side + 1));
 
