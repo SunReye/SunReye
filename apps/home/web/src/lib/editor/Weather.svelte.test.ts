@@ -6,7 +6,10 @@
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { onDesktop } from "./canvas.harness.ts";
 import { opened, NOT } from "./roof-map.harness.ts";
+
+onDesktop();
 
 afterEach(() => {
   localStorage.clear();

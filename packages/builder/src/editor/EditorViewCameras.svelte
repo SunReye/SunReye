@@ -8,7 +8,7 @@
   import { Button } from "@sunreye/ui/button";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
-  import { PRESETS } from "./presets.ts";
+  import EditorPresetButtons from "./EditorPresetButtons.svelte";
   import type { Underlay } from "./underlay.svelte.ts";
   import type { Asked, Seen } from "./views.ts";
 
@@ -44,19 +44,7 @@
       />
     {/if}
     {#if seen.kind === "3d"}
-      <div class="flex flex-wrap gap-1.5">
-        {#each PRESETS as [asked, label] (asked)}
-          <Button
-            variant="outline"
-            size="sm"
-            onclick={() => {
-              onlook(asked);
-            }}
-          >
-            {label()}
-          </Button>
-        {/each}
-      </div>
+      <EditorPresetButtons {onlook} />
     {/if}
     {#if aerial !== undefined}
       <Button

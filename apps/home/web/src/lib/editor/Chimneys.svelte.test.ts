@@ -61,8 +61,6 @@ async function typed(name: string, value: string): Promise<void> {
   await userEvent.keyboard("{Tab}");
 }
 
-const ADDS = { name: "Auf die Dachfläche" };
-
 afterEach(async () => {
   localStorage.clear();
   await page.viewport(414, 896);
@@ -90,20 +88,15 @@ test("a selected roof face adds a chimney, picked at once, and its depth typed i
   await expect.element(field("Tiefe")).toHaveValue("0,80");
 });
 
-test('on a phone "+" offers a chimney while a roof face is selected; one chosen is added', async () => {
+test("on a phone a face's ＋ offers a chimney while a roof face is selected; one chosen is added", async () => {
   const grip = page.getByRole("button", { name: "Inspektor aufziehen" });
 
   await opened();
   await userEvent.click(grip);
   await faced();
-  // Pulled up, the sheet takes the canvas's "+" away; let down, the face stays selected.
-  await userEvent.click(grip);
-  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-  await userEvent.click(
-    page.getByRole("dialog").getByRole("region", ADDS).getByRole("button", { name: "Schornstein" }),
-  );
+  // The face stays selected: its page adds a chimney from its ＋.
+  await plusAdd("Schornstein");
 
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   await expect.element(page.getByRole("heading", { name: "Schornstein 1" })).toBeInTheDocument();
 });
 
@@ -122,22 +115,14 @@ test("a selected roof face adds a roof window, picked at once, and its length ty
   await expect.element(field("Länge")).toHaveValue("1,50");
 });
 
-test('on a phone "+" offers a roof window while a roof face is selected; one chosen is added', async () => {
+test("on a phone a face's ＋ offers a roof window while a roof face is selected; one chosen is added", async () => {
   const grip = page.getByRole("button", { name: "Inspektor aufziehen" });
 
   await opened();
   await userEvent.click(grip);
   await faced();
-  await userEvent.click(grip);
-  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-  await userEvent.click(
-    page
-      .getByRole("dialog")
-      .getByRole("region", ADDS)
-      .getByRole("button", { name: "Dachflächenfenster" }),
-  );
+  await plusAdd("Dachflächenfenster");
 
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("heading", { name: "Dachflächenfenster 1" }))
     .toBeInTheDocument();

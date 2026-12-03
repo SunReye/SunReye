@@ -7,13 +7,11 @@
 -->
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import Redo2 from "@lucide/svelte/icons/redo-2";
   import { Button } from "@sunreye/ui/button";
   import * as Popover from "@sunreye/ui/popover";
-  import DateField from "../components/date-field.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
-  import { layout } from "./layout.svelte.ts";
+  import EditorSaveNotes from "./EditorSaveNotes.svelte";
   import { unkeptWords } from "./words.ts";
 
   let {
@@ -33,13 +31,6 @@
   } = $props();
 
   let open = $state(false);
-
-  /** Today where the person is, as a day field holds it. */
-  function today(): string {
-    const now = new Date();
-
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  }
 
   /** Why the last Save was not kept: the modules it names, the core's reason, or that it was
    * not reached. */
@@ -82,38 +73,6 @@
     {/snippet}
   </Popover.Trigger>
   <Popover.Content align="end" variant="canvas-chip" class="w-72 gap-2">
-    {#if layout.phone}
-      <!-- A phone's canvas has undo of its own; redo is here (ADR 35). -->
-      <Button
-        variant="ghost"
-        size="sm"
-        class="justify-start"
-        onclick={() => {
-          onact("redo");
-        }}
-      >
-        <Redo2 />
-        {m.editor_redo()}
-      </Button>
-    {/if}
-    <DateField
-      variant="compact"
-      canvas
-      label={m.editor_applies_from()}
-      value={view.day}
-      shortcut={{ text: m.editor_today(), value: today() }}
-      onchange={onday}
-    />
-    {#if view.kept !== undefined}
-      <p aria-live="polite" class="text-sm text-muted-foreground">
-        {m.editor_saved_from({ day: new Date(view.kept.appliesFrom).toLocaleDateString() })}
-      </p>
-      {#each view.kept.warnings as warning (warning)}
-        <p role="alert" class="text-sm text-warning">{warning}</p>
-      {/each}
-    {/if}
-    {#if unkept !== undefined}
-      <p role="alert" class="text-sm text-destructive">{unkept}</p>
-    {/if}
+    <EditorSaveNotes {view} {unkept} {onact} {onday} />
   </Popover.Content>
 </Popover.Root>
