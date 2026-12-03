@@ -1,8 +1,9 @@
 // Lay row (ADR 31, #957): Module's mode for laying modules on the roof face or railing side
 // selected. A press on it begins a drag of a row from there, each move shows the row to where the
 // pointer is on it, and the release lays it as one undo step; a tap lays one module. A refused
-// preview keeps the last valid row. Without one selected a click selects what it strikes, as
-// Select's does. Before a press a mouse or pen over it shows the ghost, read from `landing`
+// preview keeps the last valid row. Without one selected a press on a roof face, or a module on
+// one, selects the face in its roof view; elsewhere it selects what it strikes, as Select's does.
+// Before a press a mouse or pen over it shows the ghost, read from `landing`
 // (#966). A railing side has no roof view: the row hangs on it where the pointer strikes it or
 // a module of it, and the engine takes the way along it.
 import type { Hit, Id, Operation, Orientation } from "@sunreye/scene";
