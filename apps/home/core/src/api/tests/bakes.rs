@@ -208,10 +208,8 @@ async fn a_viewer_may_not_upload_and_no_bake_is_not_found() {
     );
 }
 
-#[tokio::test]
-async fn bytes_that_are_no_grey_png_of_the_agreed_size_are_refused_and_nothing_stored() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, admin) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+/// Uploads that are no grey PNG of the agreed size, each named.
+fn malformed() -> [(&'static str, Vec<u8>); 10] {
     let mut truncated = png(SCENE_WIDTH, SCENE_HEIGHT, 0);
 
     truncated.truncate(20);
@@ -232,7 +230,7 @@ async fn bytes_that_are_no_grey_png_of_the_agreed_size_are_refused_and_nothing_s
         &inflating(SCENE_WIDTH, 10, 0),
     );
 
-    let cases = [
+    [
         ("a JPEG", b"\xff\xd8\xff\xe0 not a png".to_vec()),
         ("cut inside the header", truncated),
         ("a wrong checksum", sum),
@@ -243,9 +241,15 @@ async fn bytes_that_are_no_grey_png_of_the_agreed_size_are_refused_and_nothing_s
         ("2048 by 2048", png(2048, 2048, 0)),
         ("512 by 512", png(512, 512, 0)),
         ("colour", png(SCENE_WIDTH, SCENE_HEIGHT, 2)),
-    ];
+    ]
+}
 
-    for (what, body) in cases {
+#[tokio::test]
+async fn bytes_that_are_no_grey_png_of_the_agreed_size_are_refused_and_nothing_stored() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+
+    for (what, body) in malformed() {
         let response = core.send(with_cookie(&admin, put(STRAY, body))).await;
 
         assert_eq!(
