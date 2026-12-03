@@ -92,7 +92,7 @@ async function storedBuildings(context: BrowserContext, base: string): Promise<n
     : 0;
 }
 
-/** Draws a rectangle on the empty scene and saves it. */
+/** Draws a building on the empty scene and saves it. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Playwright's page.
 async function drawAndSave(page: Page): Promise<void> {
   // An empty scene offers the templates: what a stored house must not.
@@ -104,11 +104,12 @@ async function drawAndSave(page: Page): Promise<void> {
   if (box === null) throw new Error("the editor has no canvas");
 
   // Over the canvas, off the shell's rail, which opens under a mouse resting at the page's edge;
-  // then Rectangle by its key.
+  // then Gebäude zeichnen by its key: a wall in two clicks, its depth in a third.
   await canvas.hover({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
   await page.keyboard.press("b");
-  await page.getByRole("radio", { name: "Rechteck", exact: true, checked: true }).waitFor();
+  await page.getByRole("radio", { name: "Gebäude zeichnen", exact: true, checked: true }).waitFor();
   await canvas.click({ position: { x: box.width * 0.4, y: box.height * 0.6 } });
+  await canvas.click({ position: { x: box.width * 0.6, y: box.height * 0.6 } });
   await canvas.click({ position: { x: box.width * 0.6, y: box.height * 0.75 } });
   await page.getByRole("status", { name: "Ungespeicherte Änderungen" }).waitFor();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
