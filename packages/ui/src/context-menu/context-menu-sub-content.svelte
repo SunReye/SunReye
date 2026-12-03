@@ -29,6 +29,7 @@
     {alignOffset}
     class={cn(
       // Local: the app's overlay glass, spring-in and elevation, timed by the motion tokens, instead of upstream's bg-popover, zoom, shadow and duration-100 (ADR 21, #750).
+      // bits-ui's sub-content sets the menu's variables, `--bits-menu-content-*`, not the context menu's.
       "data-open:animate-spring-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 text-popover-foreground min-w-32 rounded-md border p-1 elevation-3 duration-(--motion-base) ease-(--motion-ease) z-50 origin-(--bits-menu-content-transform-origin) flex max-h-(--bits-menu-content-available-height) flex-col overflow-hidden",
       variant,
       className,
