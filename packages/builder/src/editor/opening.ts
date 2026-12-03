@@ -73,4 +73,7 @@ export interface Opening extends Timed {
   readonly results?: Omit<Options, "merge">;
   /** The motion tier the time slider plays at (ADR 21); full where none is given. */
   readonly motion?: () => Tier;
+  /** Told the bake key (ADR 35 *Occlusion bake*) of a scene a Save kept, once the store answered
+   * and where nothing was edited since; none where the host bakes none. */
+  readonly bake?: ((key: string) => void) | undefined;
 }

@@ -1,6 +1,7 @@
 // The editor's canvases in the browser (#908, #927): one controller on an engine of its own, a
 // renderer per canvas drawing each answer (`canvas-drawn.ts`), the views kept in the browser, a
-// flight's frames played while one flies, and a held finger's long press waited for.
+// flight's frames played while one flies, a held finger's long press waited for, and each scene a
+// Save kept baked on the first canvas's GPU (ADR 35 *Occlusion bake*).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
@@ -8,6 +9,7 @@ import { Sight } from "../maps/sight.ts";
 import { motion } from "../motion/tier.svelte.ts";
 import { Editor, type Look, type Opening, type Timed } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
+import { bakedOn } from "./bake-after-save.ts";
 import { drawn, type Drawing } from "./canvas-drawn.ts";
 import { fannedAerial, Renderer, type Aerials } from "./renderer.ts";
 import { SunPaths } from "./sun-path.ts";
@@ -198,6 +200,7 @@ export function mounted(
     motion: () => motion.tier,
     ...browserKept(draft, kept),
     canvases: layout,
+    bake: bakedOn(drawing[0]?.renderer, engine, opening.store.bakes),
   });
 
   // The maps come from the results the editor runs, once it has them.

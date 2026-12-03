@@ -6,9 +6,15 @@ import { keyed } from "../../../../../../packages/builder/src/editor/key.ts";
 import { writes } from "./line.harness.ts";
 import { answered, bench, clickOn, KEPT, key, named, saved, type Bench } from "./editor.harness.ts";
 
-/** A bench in Rectangle with one building drawn: something unsaved. */
-function drawn(): Bench {
-  const drawing = bench();
+/** A bench in Rectangle with one building drawn: something unsaved. Each bake key a kept Save
+ * tells goes to `baked`. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the test's list, filled.
+function drawn(baked: string[] = []): Bench {
+  const drawing = bench(undefined, {
+    bake: (told) => {
+      baked.push(told);
+    },
+  });
 
   key(drawing.editor, "b");
   clickOn(drawing.editor, [0, 0]);
@@ -95,6 +101,50 @@ test("in Rectangle an edit made while a save is under way keeps the dot", async 
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: true, saving: false });
+});
+
+test("a Save the store kept tells its scene's bake key once, after the store answered (ADR 35 Occlusion bake)", async () => {
+  const baked: string[] = [];
+  const { editor, engine, asked } = drawn(baked);
+
+  editor.act("save");
+
+  expect(baked).toEqual([]);
+
+  asked[0]?.answer(KEPT);
+  await answered(editor);
+
+  const bakeKey = engine.bakeKey();
+
+  expect<unknown[]>(baked).toEqual([bakeKey]);
+  expect(bakeKey).toMatch(/^[0-9a-f]{64}$/u);
+});
+
+test("a Save refused or not reached tells no bake key", async () => {
+  const baked: string[] = [];
+  const { editor, asked } = drawn(baked);
+
+  editor.act("save");
+  asked[0]?.answer({ problem: "layout.document" });
+  await answered(editor);
+  editor.act("save");
+  asked[1]?.lose();
+  await answered(editor);
+
+  expect(baked).toEqual([]);
+});
+
+test("an edit made while the Save is under way tells no bake key: the scene is no longer the one kept", async () => {
+  const baked: string[] = [];
+  const { editor, asked } = drawn(baked);
+
+  editor.act("save");
+  clickOn(editor, [10, 10]);
+  clickOn(editor, [14, 7]);
+  asked[0]?.answer(KEPT);
+  await answered(editor);
+
+  expect(baked).toEqual([]);
 });
 
 test("an editor opened on a stored document loads it and has nothing unsaved", () => {
