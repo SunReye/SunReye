@@ -27,6 +27,20 @@
     onpick: (roof: ReadyRoof) => void;
   } = $props();
 
+  /** How each arrangement lays out its tiles and their pictures. */
+  const LOOKS = {
+    words: { variant: "outline", root: "flex-wrap justify-start", item: "", picture: "" },
+    over: {
+      variant: "outline",
+      root: "grid w-full grid-cols-5 gap-1",
+      item: "h-auto min-w-0 flex-col gap-1 px-1 py-1.5 text-xs",
+      picture: "h-6 w-8",
+    },
+    beside: { variant: "default", root: "gap-0.5", item: "gap-1.5 px-2", picture: "h-5 w-7" },
+  } as const;
+
+  const look = $derived(LOOKS[pictured ?? "words"]);
+
   const held = $derived(roof !== undefined && roofs.includes(roof) ? roof : "");
 
   /** A tile pressed asks for its roof; the one in force pressed again gives "" and asks for none. */
@@ -39,31 +53,17 @@
 
 <ToggleGroup.Root
   type="single"
-  variant={pictured === "beside" ? "default" : "outline"}
+  variant={look.variant}
   aria-label={label}
-  class={[
-    pictured === undefined && "flex-wrap justify-start",
-    pictured === "over" && "grid w-full grid-cols-5 gap-1",
-    pictured === "beside" && "gap-0.5",
-  ]}
+  class={look.root}
   bind:value={() => held, chosen}
 >
   {#each roofs as each (each)}
-    <ToggleGroup.Item
-      value={each}
-      aria-label={ROOF_WORDS[each]()}
-      class={[
-        pictured === "over" && "h-auto min-w-0 flex-col gap-1 px-1 py-1.5 text-xs",
-        pictured === "beside" && "gap-1.5 px-2",
-      ]}
-    >
-      {#if pictured !== undefined && each in PICTURES}
+    <ToggleGroup.Item value={each} aria-label={ROOF_WORDS[each]()} class={look.item}>
+      {#if look.picture !== "" && each in PICTURES}
         <svg
           viewBox="0 0 34 24"
-          class={[
-            "fill-none stroke-current stroke-[1.3]",
-            pictured === "over" ? "h-6 w-8" : "h-5 w-7",
-          ]}
+          class={["fill-none stroke-current stroke-[1.3]", look.picture]}
           aria-hidden="true"
         >
           <rect x="3" y="3" width="28" height="18" />

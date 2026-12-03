@@ -139,15 +139,20 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
     part: eaves?.part,
     measured: {
       id: one.id,
+      ...sidesOf(length, width),
       ...(eaves && { eaves: eaves.eaves }),
-      ...(length && { length: length.length }),
-      ...(width && { width: width.length }),
       ...(pitch !== undefined && { pitch }),
       east: centre[0],
       south: centre[1],
     },
   };
 }
+
+/** The lengths of the sides measured, where there are any. */
+const sidesOf = (length: Edge | undefined, width: Edge | undefined): Partial<Measured> => ({
+  ...(length && { length: length.length }),
+  ...(width && { width: width.length }),
+});
 
 /** A building's length and width as the inspector shows them: none where it has none. */
 export function footprintOf(
