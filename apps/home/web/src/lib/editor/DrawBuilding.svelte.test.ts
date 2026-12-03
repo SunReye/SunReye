@@ -2,7 +2,7 @@
 // sets, and the value box takes a typed length while the pointer moves on over the canvas. The
 // controller's own cases are in `editor.test.ts`.
 import "../../app.css";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor } from "@sunreye/builder/editor";
@@ -18,7 +18,6 @@ const FILTERS = [
 ] as const;
 
 afterEach(() => {
-  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -97,7 +96,7 @@ test("a digit typed and then a click instead of Enter leaves the next wall's val
     .not.toHaveValue("9");
 });
 
-test("a building just drawn has its roofs in a chip, one pressed reshapes it, and the next click takes the chip away", async () => {
+test("a building just drawn has its pictured roofs and First drehen in a chip, one pressed reshapes it, and the next click takes the chip away", async () => {
   await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
@@ -113,10 +112,41 @@ test("a building just drawn has its roofs in a chip, one pressed reshapes it, an
   await userEvent.click(chip.getByRole("radio", { name: "Walmdach" }));
 
   await expect.element(chip.getByRole("radio", { name: "Walmdach" })).toBeChecked();
+  // Each roof by its picture, as on the building's page.
+  expect(
+    chip.getByRole("radio", { name: "Pultdach" }).element().querySelector("svg"),
+  ).not.toBeNull();
+
+  // First drehen turns the ridge; a roof without one cannot be turned.
+  const turn = chip.getByRole("button", { name: "First drehen" });
+
+  await expect.element(turn).toBeDisabled();
+  await userEvent.click(chip.getByRole("radio", { name: "Satteldach" }));
+  await expect.element(turn).toBeEnabled();
+
+  await userEvent.click(turn);
+  await expect.element(chip.getByRole("radio", { name: "Satteldach" })).toBeChecked();
 
   await mouse(0.2, 0.8, true);
 
   await expect.element(page.getByRole("toolbar", { name: "Dachform" })).not.toBeInTheDocument();
+});
+
+test("a digit typed and then Esc leaves the next wall's values live", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+  await userEvent.keyboard("b");
+  await mouse(0.3, 0.6, true);
+  await mouse(0.5, 0.6);
+  await userEvent.keyboard("9{Escape}");
+
+  await mouse(0.2, 0.8, true);
+  await mouse(0.3, 0.8);
+
+  await expect
+    .element(page.getByRole("group", { name: "Werte" }).getByLabelText(/^Länge/u))
+    .not.toHaveValue("9");
 });
 
 /** Types `keys` into the value box, which a digit focuses, and takes them with Enter. */

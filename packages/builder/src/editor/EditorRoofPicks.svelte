@@ -4,16 +4,15 @@
   where the change would remove modules.
 -->
 <script lang="ts">
-  import RotateCw from "@lucide/svelte/icons/rotate-cw";
   import type { Id, ReadyRoof } from "@sunreye/scene";
-  import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import type { Entry } from "./entries.ts";
   import EditorRoofAsk from "./EditorRoofAsk.svelte";
   import EditorRoofMore from "./EditorRoofMore.svelte";
   import EditorRoofTiles from "./EditorRoofTiles.svelte";
+  import EditorRoofTurn from "./EditorRoofTurn.svelte";
   import type { Asked } from "./roof-change.ts";
-  import { CHOICES, turns } from "./roof-choices.ts";
+  import { CHOICES } from "./roof-choices.ts";
 
   let {
     building,
@@ -35,20 +34,15 @@
   }
 </script>
 
-<EditorRoofTiles label={m.editor_roof_form()} roofs={CHOICES} {roof} pictured onpick={pick} />
+<EditorRoofTiles
+  label={m.editor_roof_form()}
+  roofs={CHOICES}
+  {roof}
+  pictured="over"
+  onpick={pick}
+/>
 <EditorRoofMore {roof} onpick={pick} />
-<Button
-  variant="outline"
-  size="sm"
-  class="self-start"
-  disabled={!turns(roof)}
-  onclick={() => {
-    onenter({ roofChange: { building, turnRidge: true } });
-  }}
->
-  <RotateCw />
-  {m.editor_roof_turn()}
-</Button>
+<EditorRoofTurn {building} {roof} {onenter} />
 {#if waiting !== undefined}
   <EditorRoofAsk
     asked={waiting}

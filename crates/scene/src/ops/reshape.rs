@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::place_roof::PITCH;
 use super::regenerate::reshaped;
 use super::{PlaceRoof, ReadyRoof};
 use crate::draft::Draft;
@@ -9,8 +10,9 @@ use crate::{Code, Id, Refusal};
 /// Makes a generated building again with another ready roof, or its ridge turned a quarter.
 ///
 /// It is made over the same rectangle (ADR 30, *Reshape*): its outline, eave height, name, colours
-/// and the items on its walls stay, and an item on a wall that goes needs a new place. A module on
-/// a face that goes is removed in the same step, and a warning (`modules_removed`) names them.
+/// and the items on its walls stay, and the pitch of a roof of one pitch where the new one can take
+/// it. An item on a wall that goes needs a new place. A module on a face that goes is removed in
+/// the same step, and a warning (`modules_removed`) names them.
 /// Refused for a building no ready roof made (`no_ready_roof`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -24,9 +26,6 @@ pub struct Reshape {
     pub turn_ridge: bool,
 }
 
-/// The pitch a roof is given where the building had none to keep: a flat one has no top.
-const PITCH: f64 = 35.0;
-
 /// `roof`, sloped, at 35°; a kind whose faces differ in pitch takes the top that 35° over its
 /// shorter side gives.
 fn sloped(roof: &PlaceRoof) -> PlaceRoof {
@@ -38,6 +37,24 @@ fn sloped(roof: &PlaceRoof) -> PlaceRoof {
             ..roof.clone()
         }
     })
+}
+
+/// `roof` at the one `pitch` the old roof had, where it can take one; else with the old top, or
+/// at 35° where that top makes no slope.
+fn held(roof: PlaceRoof, pitch: Option<f64>) -> PlaceRoof {
+    if roof.roof == ReadyRoof::Flachdach {
+        return roof;
+    }
+
+    if let Some(kept) = pitch.and_then(|pitch| roof.pitched(pitch).ok()) {
+        return kept;
+    }
+
+    if roof.top <= roof.eave_height {
+        sloped(&roof)
+    } else {
+        roof
+    }
 }
 
 impl Reshape {
@@ -68,6 +85,7 @@ impl Reshape {
                 ids: vec![self.building],
             });
         };
+        let pitch = roof.one_pitch();
         let mut roof = roof.clone();
 
         if let Some(shape) = self.roof {
@@ -76,11 +94,7 @@ impl Reshape {
 
         roof.turned_ridge ^= self.turn_ridge;
 
-        if roof.roof != ReadyRoof::Flachdach && roof.top <= roof.eave_height {
-            roof = sloped(&roof);
-        }
-
-        let recipe = Recipe::ReadyRoof(roof);
+        let recipe = Recipe::ReadyRoof(held(roof, pitch));
         let (again, removed) = reshaped(building, &recipe, &mut id)?;
 
         *building = again;

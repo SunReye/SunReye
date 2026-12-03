@@ -215,7 +215,6 @@ test("in Gebäude zeichnen in the Plan camera, turned, three clicks draw a build
     width: 4,
     depth: 4,
     eaveHeight: 3,
-    pitch: 35,
     turn: 180,
   });
 });

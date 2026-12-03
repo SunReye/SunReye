@@ -73,11 +73,18 @@ const heightsOf = (values: Inspected["values"]): Shown[] =>
       ]
     : [];
 
+/** A building's eave height its parts share, typed where a ready roof made it, as its pitch. */
+const eavesOf = (eaves: number | undefined, generated: boolean): Shown[] =>
+  eaves === undefined
+    ? []
+    : [metres(m.editor_eave_height(), eaves, ...(generated ? (["eaves"] as const) : []))];
+
 /** A building's or part's length and width, its eave and ridge heights and its pitch. */
 function sizeOf({ values, roofing }: Inspected, measured: Measured | undefined): Shown[] {
   return [
     ...spanOf(measured),
     ...heightsOf(values),
+    ...eavesOf(measured?.eaves, roofing?.roof !== undefined),
     ...(measured?.pitch === undefined
       ? []
       : [pitchOf(measured.pitch, roofing?.roof !== undefined)]),

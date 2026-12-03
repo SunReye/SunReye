@@ -541,8 +541,12 @@ A part standing on a roof face, with roof faces of its own. It cuts its wall lin
 _Avoid_: Roof extension, Dachaufbau
 
 **Ready roof**:
-A common German roof, such as a Satteldach or a Mansarddach, placed in one click as the lines a person could have traced and pulled up, then edited as any traced roof.
+A common German roof, such as a Satteldach or a Mansarddach, made over a building's rectangle: a building drawn starts as a Satteldach, and the roof chooser changes it by Reshape. A face changed by hand, a dormer or a part joined makes it a roof like any traced one, which the chooser calls Frei.
 _Avoid_: Template, preset, roof type
+
+**Joining**:
+Making a rectangle drawn with a wall on a house's wall a part of that house, rather than a building of its own. German UI: Zum Haus hinzufügen.
+_Avoid_: Merge, attach
 
 **Ready dormer**:
 A common German dormer, such as a Schleppgaube or a Satteldachgaube, or a Zwerchhaus, placed in one click on a face as the lines a person could have traced and pulled up, then edited as any traced roof.

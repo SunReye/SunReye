@@ -79,6 +79,10 @@ pub enum ReadyRoof {
 /// How wide a parapet is.
 const PARAPET: f64 = 0.3;
 
+/// The pitch a sloped roof is placed at where neither its top nor its pitch is given, and the one
+/// Reshape gives a roof that had none to keep (ADR 30 *The pitch makes the top*).
+pub(super) const PITCH: f64 = 35.0;
+
 /// How a face of a part being made rises.
 pub(super) enum Rise {
     /// Level at the eave height.
@@ -294,11 +298,13 @@ impl PlaceRoof {
         Ok(made(recipe, &roof.laid(), roof.corner, roof.turn, id))
     }
 
-    /// This roof with its top worked out from its pitch, where it is placed by one. Refused
-    /// beside a top or out of range (`invalid_number`), and for a kind whose faces would not
-    /// all share one pitch over this rectangle (`wrong_kind`).
+    /// This roof with its top worked out from its pitch, where it is placed by one, or from 35°
+    /// where a sloped kind is given neither top nor pitch. Refused beside a top or out of range
+    /// (`invalid_number`), and for a kind whose faces would not all share one pitch over this
+    /// rectangle (`wrong_kind`).
     fn topped(&self) -> Result<Self, Refusal> {
-        let Some(pitch) = self.pitch else {
+        let unset = self.top == 0.0 && self.roof != ReadyRoof::Flachdach;
+        let Some(pitch) = self.pitch.or_else(|| unset.then_some(PITCH)) else {
             return Ok(self.clone());
         };
 
@@ -321,6 +327,17 @@ impl PlaceRoof {
             top: self.eave_height + pitch.to_radians().tan() / slope,
             ..unit
         })
+    }
+
+    /// The one pitch every sloped face of this roof has, in degrees; none for a flat roof or a
+    /// kind whose faces differ.
+    pub(super) fn one_pitch(&self) -> Option<f64> {
+        let sloped = self.roof != ReadyRoof::Flachdach && self.top > self.eave_height;
+
+        sloped
+            .then(|| one_slope(&self.laid()))
+            .flatten()
+            .map(|slope| slope.atan().to_degrees())
     }
 
     /// Whether it is arguments a building could keep: a top that makes it, never a pitch.

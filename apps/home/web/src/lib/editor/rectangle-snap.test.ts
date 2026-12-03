@@ -50,7 +50,6 @@ test("in Gebäude zeichnen a wall's ends near points drawn are exactly their pla
     width: 3.876_544,
     depth: 3.876_544,
     eaveHeight: 3,
-    pitch: 35,
     turn: 180,
   });
   expect(editor.view.snap).toBeUndefined();

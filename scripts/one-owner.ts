@@ -48,7 +48,7 @@ export const RULES: readonly Rule[] = [
       "editor/EditorColours.svelte": "Swatches show a colour, not a word (ADR 35 Colours).",
       "editor/EditorCovering.svelte": "Six coverings wrap, as no segmented row does (ADR 35).",
       "editor/EditorRoofTiles.svelte":
-        "Roofs pictured over their words, and nine more that wrap, as no segmented row does (ADR 35 The roof chooser).",
+        "Roofs pictured over or beside their words, and nine more that wrap, as no segmented row does (ADR 35 The roof chooser).",
       "editor/EditorChoice.svelte":
         "Finishes and loadpoints wrap, as no segmented row does (ADR 35).",
       "editor/EditorRail.svelte":
