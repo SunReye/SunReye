@@ -10,7 +10,7 @@ const { instance } = await WebAssembly.instantiate(
 );
 
 /** The key `crates/scene/src/tests/bake_key.rs` pins for this rectangle: 4 m by 3 m, walls 2.5 m. */
-const RECTANGLE_KEY = "c9ab6f3fda725bc26c4191b85e1f45a760c4014369416e2a45bf769c16666d28";
+const RECTANGLE_KEY = "ab1ba1ce81e6167de58ec0b0881995be9fee2b1da6940963d12ae5cf01ade71d";
 
 const WALL: Neighbour = {
   id: "DEHE0001",
@@ -73,13 +73,13 @@ const isOutside =
     ([id]: readonly [number, unknown]): boolean =>
       read.derived.get(id)?.["kind"] !== "carPlace";
 
-/** The layout of ADR 35's key, written out again from the meshes read, with no neighbours. */
+/** The layout of ADR 35's key, written out again from the meshes read, with no module and no neighbour. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a Map of typed arrays, only read.
 function recomputed(read: Reading): string {
   const hash = createHash("sha256");
   const meshes = [...read.meshes.entries()].filter(isOutside(read));
 
-  hash.update("sunreye-occlusion-bake/1");
+  hash.update("sunreye-occlusion-bake/2");
   hash.update(number(meshes.length, 8));
 
   for (const [id, mesh] of meshes) {
@@ -106,6 +106,8 @@ function recomputed(read: Reading): string {
     }
   }
 
+  // No module is placed and no neighbour shown.
+  hash.update(number(0, 8));
   hash.update(number(0, 8));
 
   return hash.digest("hex");

@@ -11,7 +11,7 @@ use super::placed;
 use crate::{Engine, Neighbour, ReadyRoof, Shown};
 
 /// The key of the rectangle of `draw_rectangle`, pinned: the WASM build must give the same.
-const RECTANGLE_KEY: &str = "c9ab6f3fda725bc26c4191b85e1f45a760c4014369416e2a45bf769c16666d28";
+const RECTANGLE_KEY: &str = "ab1ba1ce81e6167de58ec0b0881995be9fee2b1da6940963d12ae5cf01ade71d";
 
 fn drawn() -> Engine {
     let mut engine = Engine::default();
@@ -102,13 +102,54 @@ fn a_key_is_refused_during_a_drag() {
     assert!(engine.bake_key().is_err());
 }
 
+/// The typed Satteldach with a module at each of `places` on face 11, in that order.
+fn laid(places: &[[f64; 2]]) -> Engine {
+    let mut engine = typed();
+
+    for &place in places {
+        apply(&mut engine, &tap(11, place)).unwrap();
+    }
+
+    engine
+}
+
 #[test]
-fn modules_are_outside_the_key() {
-    let (bare, mut engine) = (key(&typed()), typed());
+fn a_module_placed_or_moved_changes_the_key() {
+    let mut engine = typed();
+    let bare = key(&engine);
 
     apply(&mut engine, &tap(11, [5.0, 6.5])).unwrap();
 
-    assert_eq!(key(&engine), bare);
+    let placed = key(&engine);
+
+    assert_ne!(placed, bare);
+
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [15], "offset": [1.0, 0.0]}),
+    )
+    .unwrap();
+
+    assert_ne!(key(&engine), placed);
+    assert_ne!(key(&engine), bare);
+}
+
+#[test]
+fn a_module_wired_into_a_string_keeps_the_key() {
+    let mut engine = laid(&[[5.0, 6.5]]);
+    let before = key(&engine);
+
+    apply(&mut engine, &json!({"op": "addString", "name": "String 1"})).unwrap();
+    apply(&mut engine, &json!({"op": "wire", "ids": [15], "into": 16})).unwrap();
+
+    assert_eq!(key(&engine), before);
+}
+
+#[test]
+fn the_order_modules_were_laid_in_makes_no_difference() {
+    let (west, east) = ([2.0, 6.5], [6.0, 6.5]);
+
+    assert_eq!(key(&laid(&[west, east])), key(&laid(&[east, west])));
 }
 
 #[test]

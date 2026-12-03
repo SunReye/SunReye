@@ -145,7 +145,7 @@ impl Engine {
         ))
     }
 
-    /// The occlusion bake's key (ADR 35): a hash of the scene's meshes and the neighbours shown,
+    /// The occlusion bake's key (ADR 35): a hash of the scene's meshes, its modules' places and the neighbours shown,
     /// the same on every build, never of the document's text.
     ///
     /// # Errors

@@ -11,7 +11,7 @@ SunReye's layout types, generated from the crates, and the typed wrapper over th
 `openEngine(exports)` gives a new engine with an empty scene, in an instance of the `pv` WASM artifact (`@sunreye/pv-wasm/pv.wasm`): `WebAssembly.instantiate` the bytes and pass `instance.exports`. The engine holds the scene (ADRs 30, 31); its ids are permanent.
 
 - `load(document)`, `save()`: the whole scene as one versioned JSON document.
-- `bakeKey()`: the occlusion bake's key (ADR 35), a SHA-256 in lowercase hex over the scene's meshes and the neighbours shown (`surround`), never the document's text. Modules and car places are outside it; refused during a drag. The native and the WASM build give the same key.
+- `bakeKey()`: the occlusion bake's key (ADR 35), a SHA-256 in lowercase hex over the scene's meshes, the modules' places (corner, sides and carrier; not their ids, wiring or type) and the neighbours shown (`surround`), never the document's text. Car places are outside it; refused during a drag. The native and the WASM build give the same key.
 - `apply(operation)`: one named edit as one undo step: `{ op: "drawRectangle", corners, eaveHeight }`, `{ op: "move", ids, offset }`, `{ op: "rotate", ids, centre, angle }`.
   - `{ op: "placeTemplate", template, corner, turn? }`: a template's building at its own size, which keeps its generator's recipe. `Template` names them: `detachedHouse`, `bungalow`, `hipRoofHouse`, `lHouse`, `terraceEnd`. To centre one, place it and ask `rectangle` for its size, or take the sizes from `Template`'s declaration.
   - `{ op: "duplicate", ids }`: copies of buildings and parts 1 m east past the originals, or past what stands in the way; the answer's `created` names the copies' ids. Never refused for its place.
