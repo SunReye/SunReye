@@ -142,9 +142,14 @@ test("the aerial toggle is in the drawer, and brings the image and puts it away"
 
   await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
   await expect.element(page.getByText("© Karte")).toBeInTheDocument();
+  // While it shows, the model's opacity over it sits under the toggle.
+  await expect
+    .element(drawer().getByRole("slider", { name: "Deckkraft" }))
+    .toHaveAttribute("aria-valuenow", "100");
 
   await userEvent.click(toggle);
 
   await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect.element(drawer().getByRole("slider", { name: "Deckkraft" })).not.toBeInTheDocument();
   expect(page.getByText("© Karte").query()).toBeNull();
 });

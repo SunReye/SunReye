@@ -643,5 +643,6 @@
   "editor_wire_chip_volts": "{volts} V von {max} V",
   "editor_wire_chip_circuit": "{count} von {most} Mikrowechselrichtern",
   "editor_wire_unfit": "Passten nicht mehr, bleiben ohne String: {count}",
-  "editor_wire_unfit_micro_inverters": "Passten nicht mehr, bleiben ohne AC-Kreis: {count}"
+  "editor_wire_unfit_micro_inverters": "Passten nicht mehr, bleiben ohne AC-Kreis: {count}",
+  "editor_aerial_opacity": "Deckkraft"
 }
