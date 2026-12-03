@@ -12,7 +12,7 @@ import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer, type Flowing } from "./renderer.ts";
-import { hosting, type Hosting } from "./scene-hosting.ts";
+import { hosting, type Hosting, type Reader } from "./scene-hosting.ts";
 
 /** Why a scene is not drawn: "webgl2" when this browser has none. */
 export type SceneFailure = "webgl2" | "failed";
@@ -27,17 +27,11 @@ export interface Viewed {
   /** The plant's devices by id: an equipment object of another is not drawn. None knows every
    * device, as where they could not be read. */
   readonly plant?: ReadonlySet<number> | undefined;
-  /** Reads the scene's occlusion bake (ADR 35); none draws live occlusion. */
-  readonly bake?: BakeReader | undefined;
-  /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
-  readonly bodyBake?: BakeReader | undefined;
+  /** Reads the scene's occlusion bake by its bake key (ADR 35); none draws live occlusion. */
+  readonly bake?: Reader | undefined;
+  /** Reads an uploaded car body's own occlusion bake by the body's id (ADR 35 *Cars*). */
+  readonly bodyBake?: Reader | undefined;
 }
-
-/** An uploaded car body's bytes by id; none where it cannot be read. */
-export type BodyReader = (id: string) => Promise<ArrayBuffer | undefined>;
-
-/** A stored occlusion bake's bytes by the scene's bake key; none where there is none. */
-export type BakeReader = (key: string) => Promise<ArrayBuffer | undefined>;
 
 export interface Viewing extends Hosting {
   /** Keeps the pointers from the camera, or gives them back. */
@@ -136,7 +130,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
 export async function shownBake(
   bake: ShownBake,
   engine: Readonly<Engine>,
-  reader: BakeReader,
+  reader: Reader,
 ): Promise<void> {
   const key = bakeKeyOf(engine);
   const png = key === undefined ? undefined : await reader(key);

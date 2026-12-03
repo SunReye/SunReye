@@ -9,15 +9,15 @@ import { litModules } from "./module-lit.ts";
 import { readKinds } from "./read-kinds.ts";
 import type { Renderer } from "./renderer.ts";
 import { objectsOf, type SceneObjects } from "./scene-objects.ts";
+import type { Reader } from "./reader.ts";
+
+export type { Reader };
 
 /** What a host reads of the scene and has it draw. */
 export interface Hosting {
   /** Parks a car on each car place whose loadpoint device is `connected`, in its uploaded body
    * where `body` reads it. */
-  readonly park: (
-    connected: ReadonlySet<number>,
-    body: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined,
-  ) => void;
+  readonly park: (connected: ReadonlySet<number>, body: Reader | undefined) => void;
   /** The scene's strings, equipment objects and car places, where their labels hang, and the
    * corners of the box round the house. Read once: the document is. */
   readonly objects: () => SceneObjects;
@@ -41,7 +41,7 @@ export function hosting(
     editor: Editor;
     engine: Engine;
     canvas: HTMLCanvasElement;
-    bodyBake?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    bodyBake?: Reader | undefined;
   }>,
   plant: ReadonlySet<number> | undefined,
 ): Hosting {

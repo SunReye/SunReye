@@ -1,5 +1,8 @@
 // Which dashboard a browser opens on (ADR 11, 20).
+import type { Reader } from "@sunreye/builder";
 import type { Core, Layout, Live } from "../api/core.ts";
+
+export type { Reader };
 
 export type View = "3d" | "2d";
 
@@ -60,7 +63,7 @@ export function connectedLoadpoints(live?: Live): number[] {
 /** The scene's occlusion bake by its key (ADR 35); none where the core has none or cannot say. */
 export const bakeReader =
   (core: Readonly<Pick<Core, "occlusionBake">>) =>
-  async (key: string): Promise<ArrayBuffer | undefined> => {
+  async (key: string): ReturnType<Reader> => {
     const read = await core.occlusionBake(key);
 
     return "problem" in read ? undefined : read;
@@ -70,7 +73,7 @@ export const bakeReader =
  * none or cannot say. */
 export const bodyBakeReader =
   (core: Readonly<Pick<Core, "bodyBake">>) =>
-  async (id: string): Promise<ArrayBuffer | undefined> => {
+  async (id: string): ReturnType<Reader> => {
     const read = await core.bodyBake(id);
 
     return "problem" in read ? undefined : read;
@@ -79,7 +82,7 @@ export const bodyBakeReader =
 /** Reads an uploaded car body's bytes from the core; none where it refuses. */
 export const bodyReader =
   (core: Readonly<Pick<Core, "carBody">>) =>
-  async (id: string): Promise<ArrayBuffer | undefined> => {
+  async (id: string): ReturnType<Reader> => {
     const read = await core.carBody(id);
 
     return "problem" in read ? undefined : read;

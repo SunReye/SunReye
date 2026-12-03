@@ -4,6 +4,8 @@
 
 export { default as SceneView } from "./editor/SceneView.svelte";
 
+export type { Reader } from "./editor/reader.ts";
+
 export type { SceneFailure } from "./editor/viewing.ts";
 
 export type { SceneObject, SceneObjects } from "./editor/scene-objects.ts";

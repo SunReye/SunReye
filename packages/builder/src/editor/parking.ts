@@ -10,6 +10,7 @@ import { freed } from "../scene/occlusion-bake.ts";
 import { carBody, parsed, placedModel, type Drawn } from "./bodies.ts";
 import { carBaked, Dressed, type CarBaked } from "./car-baked.ts";
 import { CarPlaces, type Parked } from "./parked.ts";
+import type { Reader } from "./reader.ts";
 
 /** About how long a car takes to fade in, ms (ADR 35 *Loading*). */
 const FADE = 350;
@@ -18,7 +19,7 @@ export interface Garaged {
   /** The default body, loaded once. */
   readonly template: () => Promise<Group>;
   /** An uploaded body's bytes by id; none where it cannot be read. */
-  readonly body?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+  readonly body?: Reader | undefined;
   /** Whether motion is still: a car then shows at once. */
   readonly still: () => boolean;
   /** A body's occlusion bake, the default's where `body` is none; none where it has none, at

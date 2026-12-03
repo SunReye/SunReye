@@ -10,6 +10,7 @@
     SceneView,
     type LiveLines,
     type Pixel,
+    type Reader,
     type SceneFailure,
     type SceneObjects,
     type Vec3,
@@ -48,11 +49,11 @@
     /** The loadpoints reporting a connected vehicle: their places park a car. */
     connected?: readonly number[];
     /** Reads an uploaded car body. */
-    body?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    body?: Reader | undefined;
     /** Reads the scene's occlusion bake by its key (ADR 35). */
-    bake?: ((key: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    bake?: Reader | undefined;
     /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
-    bodyBake?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    bodyBake?: Reader | undefined;
     /** Each flow line's live state, by what it runs from. */
     flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
     /** The live values the tints and the chips are made from. */
