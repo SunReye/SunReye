@@ -28,6 +28,7 @@
     locked = false,
     connected = [],
     body,
+    bake,
     flows,
     facts,
     top = 0,
@@ -47,6 +48,8 @@
     connected?: readonly number[];
     /** Reads an uploaded car body. */
     body?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    /** Reads the scene's occlusion bake by its key (ADR 35). */
+    bake?: ((key: string) => Promise<ArrayBuffer | undefined>) | undefined;
     /** Each flow line's live state, by what it runs from. */
     flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
     /** The live values the tints and the chips are made from. */
@@ -193,6 +196,7 @@
     {locked}
     {connected}
     {body}
+    {bake}
     {flows}
     shares={live?.shares}
     onobjects={(next) => {

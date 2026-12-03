@@ -23,6 +23,7 @@
     locked,
     connected,
     body,
+    bake,
     top,
     onselect,
   }: {
@@ -36,6 +37,8 @@
     connected: readonly number[];
     /** Reads an uploaded car body. */
     body: (id: string) => Promise<ArrayBuffer | undefined>;
+    /** Reads the scene's occlusion bake by its key (ADR 35). */
+    bake?: ((key: string) => Promise<ArrayBuffer | undefined>) | undefined;
     load: SceneLoad;
     /** Pixels at the top the chips leave free: the hero's headline. */
     top: number;
@@ -79,6 +82,7 @@
       {locked}
       {connected}
       {body}
+      {bake}
       {flows}
       {facts}
       {top}

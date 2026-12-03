@@ -58,6 +58,15 @@ export function connectedLoadpoints(live?: Live): number[] {
 }
 
 /** Reads an uploaded car body's bytes from the core; none where it refuses. */
+/** The scene's occlusion bake by its key (ADR 35); none where the core has none or cannot say. */
+export const bakeReader =
+  (core: Readonly<Pick<Core, "occlusionBake">>) =>
+  async (key: string): Promise<ArrayBuffer | undefined> => {
+    const read = await core.occlusionBake(key);
+
+    return "problem" in read ? undefined : read;
+  };
+
 export const bodyReader =
   (core: Readonly<Pick<Core, "carBody">>) =>
   async (id: string): Promise<ArrayBuffer | undefined> => {
