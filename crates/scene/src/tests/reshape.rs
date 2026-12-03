@@ -306,8 +306,7 @@ fn turning_the_ridge_twice_is_the_roof_it_was_and_each_turn_is_one_undo_step() {
 }
 
 #[test]
-fn a_roof_chosen_after_the_ridge_is_turned_keeps_it_turned_and_the_turn_follows_a_turned_building()
-{
+fn a_roof_chosen_after_the_ridge_is_turned_keeps_it_turned() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
 
     turn_ridge(&mut engine).unwrap();
@@ -366,4 +365,86 @@ fn a_reshape_after_a_resize_works_over_the_resized_rectangle() {
         .unwrap();
 
     assert_eq!(look(&engine), look(&direct));
+}
+
+#[test]
+fn a_window_on_a_wall_that_stays_stays_placed_when_the_roof_splits_into_parts() {
+    for (edge, roof) in [
+        (8, "sheddach"),
+        (10, "versetztesPultdach"),
+        (9, "schmetterlingsdach"),
+    ] {
+        let (mut engine, _) = placed(ReadyRoof::Satteldach);
+        let item = apply(&mut engine, &window(edge, 2.0)).unwrap().created[0];
+
+        reshape(&mut engine, roof).unwrap();
+
+        let moved = read(&engine, item.0);
+
+        // The south and north walls run the whole width in each of these roofs' outer parts.
+        if edge == 9 {
+            assert_eq!(
+                moved["needsNewPlace"],
+                json!(true),
+                "{roof} halves the east wall"
+            );
+        } else {
+            assert_eq!(moved["needsNewPlace"], json!(false), "{roof}: {moved}");
+            assert_eq!(moved["offset"], json!(2.0));
+        }
+    }
+}
+
+#[test]
+fn a_rack_field_on_a_face_that_goes_needs_a_new_place_and_is_not_counted_as_removed() {
+    let mut engine = super::racks::flat();
+
+    apply(&mut engine, &super::racks::rack([5.0, 4.0], &json!({}))).unwrap();
+
+    let answer = reshape(&mut engine, "satteldach").unwrap();
+
+    // A rack is a roof item: kept, as an item on a face that went, and its modules with it.
+    assert!(answer.warnings.is_empty(), "{:?}", answer.warnings);
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    assert_eq!(read(&engine, 15)["kind"], json!("module"));
+}
+
+#[test]
+fn a_turned_building_keeps_its_points_and_their_ids_when_its_ridge_turns() {
+    let mut engine = Engine::default();
+
+    engine
+        .apply(&Operation::PlaceRoof(crate::PlaceRoof {
+            turn: 30.0,
+            ..roof(ReadyRoof::Satteldach)
+        }))
+        .unwrap();
+
+    let points = |engine: &Engine| (3..=6).map(|id| read(engine, id)).collect::<Vec<_>>();
+    let before = points(&engine);
+
+    turn_ridge(&mut engine).unwrap();
+
+    assert_eq!(points(&engine), before);
+    assert!(engine.save().unwrap().contains(r#""turnedRidge":true"#));
+}
+
+#[test]
+fn a_module_on_a_flat_roof_is_not_carried_onto_a_parapets_top() {
+    let mut engine = super::racks::flat();
+
+    apply(&mut engine, &tap(11, [5.0, 4.0])).unwrap();
+
+    let before = super::module_places::modules(&engine);
+    let answer = reshape(&mut engine, "flachdachMitAttika").unwrap();
+
+    assert_eq!(before.len(), 1);
+    assert!(super::module_places::modules(&engine).is_empty());
+    assert_eq!(
+        answer.warnings,
+        [Warning {
+            code: Code::ModulesRemoved,
+            ids: before,
+        }]
+    );
 }

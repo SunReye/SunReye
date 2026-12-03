@@ -74,6 +74,8 @@ pub fn reshaped(
         }
     }
 
+    repointed(&mut building);
+
     let faces: Vec<Id> = building
         .parts
         .iter()
@@ -91,6 +93,69 @@ pub fn reshaped(
     building.fields.retain(|field| !gone(&field.carrier));
 
     Ok((building, removed))
+}
+
+/// Names, for each item and field on a wall or face that survived, the part that holds that wall
+/// or face now: a roof that splits a wall's part leaves it in another.
+fn repointed(building: &mut Building) {
+    let holding_edge = |building: &Building, edge: Id| {
+        building
+            .parts
+            .iter()
+            .find(|part| part.wall_line.iter().any(|side| side.edge == edge))
+            .map(|part| part.id)
+    };
+    let held: Vec<Item> = building.items.clone();
+
+    for (nth, item) in held.iter().enumerate() {
+        let now = match item {
+            Item::Wall { edge, .. } => holding_edge(building, *edge),
+            Item::Roof { face, .. } => holding_face_in(&building.parts, *face),
+        };
+
+        if let Some(now) = now
+            && let Some(Item::Wall { part, .. } | Item::Roof { part, .. }) =
+                building.items.get_mut(nth)
+        {
+            *part = now;
+        }
+    }
+
+    let items: Vec<(Id, Id)> = building
+        .items
+        .iter()
+        .map(|item| (item.id(), item.part()))
+        .collect();
+    let fields: Vec<Carrier> = building.fields.iter().map(|field| field.carrier).collect();
+
+    for (field, carrier) in building.fields.iter_mut().zip(fields) {
+        field.carrier = match carrier {
+            Carrier::RoofFace { part, face } => Carrier::RoofFace {
+                part: holding_face_in(&building.parts, face).unwrap_or(part),
+                face,
+            },
+            Carrier::BalconyRailing {
+                part,
+                balcony,
+                side,
+            } => Carrier::BalconyRailing {
+                part: items
+                    .iter()
+                    .find(|(id, _)| *id == balcony)
+                    .map_or(part, |(_, part)| *part),
+                balcony,
+                side,
+            },
+        };
+    }
+}
+
+/// The part among `parts` that holds the roof face `face`.
+fn holding_face_in(parts: &[Part], face: Id) -> Option<Id> {
+    parts
+        .iter()
+        .find(|part| part.faces.iter().any(|own| own.id == face))
+        .map(|part| part.id)
 }
 
 /// The building `recipe` makes, under scratch ids that count from 1.
@@ -247,6 +312,12 @@ fn at_places(old: &Building, made: &Building, kept: &mut BTreeMap<Id, Id>, used:
 /// Each face of `part`, made, that stands in the place of a face of `was`: one rising from the
 /// same edge, from the same face's level line, or level.
 fn faces_in_place(part: &Part, was: &Part, kept: &mut BTreeMap<Id, Id>, used: &mut Vec<Id>) {
+    let footprint = part.wall_line.len() == was.wall_line.len()
+        && part.wall_line.iter().all(|side| {
+            kept.get(&side.edge)
+                .is_some_and(|edge| was.wall_line.iter().any(|own| own.edge == *edge))
+        });
+
     for face in &part.faces {
         let rises = |own: &&Face| {
             let from = |id: Option<Id>| id.and_then(|id| kept.get(&id).copied());
@@ -259,7 +330,8 @@ fn faces_in_place(part: &Part, was: &Part, kept: &mut BTreeMap<Id, Id>, used: &m
                             .level_line
                             .is_some_and(|held| Some(held.face) == from(Some(line.face)))
                 }
-                (None, None) => own.base_edge.is_none() && own.level_line.is_none(),
+                // A level face is the same face only over the same wall line.
+                (None, None) => own.base_edge.is_none() && own.level_line.is_none() && footprint,
             }
         };
         let same = was
