@@ -93,6 +93,7 @@
         "bits-ui": "^2.20.6",
         "svelte": "^5.57.3",
         "three": "^0.187.0",
+        "three-mesh-bvh": "^0.9.1",
       },
     },
     "packages/catalogue": {
