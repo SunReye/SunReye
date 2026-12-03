@@ -1,11 +1,11 @@
-// The time slider's bar (ADR 35 *Time slider*, *Zones*, #1003): the plant's day in a calendar and
+// The time slider's bar docked on Ertrag (ADR 35 *Time slider*, *Zones*, #1003, #1040): the plant's day in a calendar and
 // the time on a slider on one line, Tag and Jahr to play or stop, and where the strings'
 // production comes from. The controller's cases are `time.test.ts` and `time-play.test.ts`.
 import "../../app.css";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import EditorTime from "../../../../../../packages/builder/src/editor/EditorTime.svelte";
+import EditorTimeBar from "../../../../../../packages/builder/src/editor/EditorTimeBar.svelte";
 import type { TimeAsked, TimeShown } from "../../../../../../packages/builder/src/editor/time.ts";
 
 /** 12:00 in Berlin on 21 June, measured: docked, as on Ertrag. */
@@ -23,7 +23,7 @@ const NOON: TimeShown = {
 function rendered(time: TimeShown) {
   const asked: TimeAsked[] = [];
 
-  const shown = render(EditorTime, {
+  const shown = render(EditorTimeBar, {
     time,
     ontime: (each: TimeAsked) => {
       asked.push(each);
