@@ -259,3 +259,27 @@ fn a_typed_building_pitch_out_of_range_is_refused() {
         );
     }
 }
+
+#[test]
+fn a_stored_ready_roof_with_a_pitch_or_without_its_top_is_refused() {
+    let engine = by_top("satteldach");
+    let saved = engine.save().unwrap();
+    let top = r#""top":7.0"#;
+
+    assert!(saved.contains(top), "{saved}");
+
+    for broken in [
+        saved.replacen(top, r#""top":7.0,"pitch":35.0"#, 1),
+        saved.replacen(top, r#""pitch":35.0"#, 1),
+        saved.replacen(&format!(",{top}"), "", 1),
+    ] {
+        assert_eq!(
+            Engine::default().load(&broken),
+            Err(Refusal {
+                code: Code::MalformedDocument,
+                ids: vec![Id(1)]
+            }),
+            "{broken}"
+        );
+    }
+}

@@ -297,6 +297,11 @@ impl PlaceRoof {
         })
     }
 
+    /// Whether it is arguments a building could keep: a top that makes it, never a pitch.
+    pub(crate) fn kept(&self) -> bool {
+        self.pitch.is_none() && self.sound().is_ok()
+    }
+
     /// Refuses numbers this roof cannot be made of.
     fn sound(&self) -> Result<(), Refusal> {
         let (width, depth) = (self.width, self.depth);
