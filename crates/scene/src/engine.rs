@@ -6,6 +6,7 @@ use sunreye_pv::{
     clear_weather,
 };
 
+use crate::bake_key;
 use crate::checks;
 use crate::draft::Draft;
 use crate::instant::InstantResults;
@@ -142,6 +143,17 @@ impl Engine {
             self.next_id,
             self.key.as_deref(),
         ))
+    }
+
+    /// The occlusion bake's key (ADR 35): a hash of the scene's meshes and the neighbours shown,
+    /// the same on every build, never of the document's text.
+    ///
+    /// # Errors
+    /// A refusal during a drag: what it shows is no step yet.
+    pub fn bake_key(&self) -> Result<String, Refusal> {
+        self.idle()?;
+
+        Ok(bake_key::of(&self.kept.all(&self.scene), &self.neighbours))
     }
 
     /// The document's key; none in one made before keys, which the core gives one (ADR 34).

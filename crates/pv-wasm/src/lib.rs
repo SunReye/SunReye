@@ -41,6 +41,12 @@ mod exports {
         leak_bytes(crate::engine::save(engine))
     }
 
+    /// The occlusion bake's key of engine `engine`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_bake_key(engine: u32) -> u64 {
+        leak_bytes(crate::engine::bake_key(engine))
+    }
+
     /// The modules and rack fields of engine `engine` that need a new place.
     #[unsafe(no_mangle)]
     pub extern "C" fn engine_unplaced(engine: u32) -> u64 {

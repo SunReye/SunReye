@@ -4,6 +4,7 @@ mod ac_circuits;
 mod alone;
 mod arms;
 mod auto_string;
+mod bake_key;
 mod balconies;
 mod balcony_look;
 mod benchmark;
