@@ -107,11 +107,13 @@ async function drawAndSave(page: Page): Promise<void> {
   // then Rectangle by its key.
   await canvas.hover({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
   await page.keyboard.press("b");
-  await page.getByRole("button", { name: "Rechteck", exact: true, pressed: true }).waitFor();
+  await page.getByRole("radio", { name: "Rechteck", exact: true, checked: true }).waitFor();
   await canvas.click({ position: { x: box.width * 0.4, y: box.height * 0.6 } });
   await canvas.click({ position: { x: box.width * 0.6, y: box.height * 0.75 } });
   await page.getByRole("status", { name: "Ungespeicherte Änderungen" }).waitFor();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  // What the core kept is said in Save's popover.
+  await page.getByRole("button", { name: "Speichern: Optionen" }).click();
   await page.getByText(/^Gespeichert, gilt ab /u).waitFor();
 }
 

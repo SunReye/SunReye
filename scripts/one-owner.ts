@@ -49,6 +49,9 @@ export const RULES: readonly Rule[] = [
       "editor/EditorCovering.svelte": "Six coverings wrap, as no segmented row does (ADR 35).",
       "editor/EditorChoice.svelte":
         "Finishes and loadpoints wrap, as no segmented row does (ADR 35).",
+      "editor/EditorRail.svelte":
+        "Icon-only modes down the canvas's edge, a tooltip each, rules between groups (ADR 31 The rail).",
+      "editor/EditorRailItem.svelte": "One mode of that rail, with its tooltip and greyed reason.",
     },
   },
   {
@@ -199,6 +202,8 @@ export const RULES: readonly Rule[] = [
     owners: {
       "components/ui/": KIT,
       "components/select-field.svelte": "The select field itself.",
+      "editor/EditorLevelSwitch.svelte":
+        "A pick on the 3D canvas, a canvas chip (ADR 35 Layout); the select field is a form's and lives in the SPA, which the builder cannot import.",
       "gallery/": GALLERY,
     },
   },
