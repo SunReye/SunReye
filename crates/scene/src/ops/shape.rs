@@ -496,10 +496,13 @@ pub fn alone(scene: &Scene, own: &[Id], walls: &[Vec<Flat>]) -> Result<(), Refus
     }
 }
 
-/// Every pair of one of `buildings` and another building whose wall lines touch, cross, lie in
-/// or lie round each other: the first is the one of `buildings`, the second the one in its way.
-/// A drawing has no wall line and is in no building's way.
-pub fn touching(scene: &Scene, buildings: &[Id]) -> Vec<[Id; 2]> {
+/// A building of an edit and another building whose wall lines touch, cross, lie in or lie round
+/// each other: the one edited first, the one in its way second, and whether they share ground.
+pub type Touch = ([Id; 2], bool);
+
+/// Every touch of one of `buildings` with another building. A drawing has no wall line and is in
+/// no building's way.
+pub fn touching(scene: &Scene, buildings: &[Id]) -> Vec<Touch> {
     let walls = |building: &Building| -> Vec<Vec<Flat>> {
         let parts = building.parts.iter();
 
@@ -516,27 +519,39 @@ pub fn touching(scene: &Scene, buildings: &[Id]) -> Vec<[Id; 2]> {
             .buildings
             .iter()
             .filter(|other| other.id != building.id);
-        let met = others.filter(move |other| {
+
+        others.filter_map(move |other| {
             let theirs = walls(other);
+            let pairs = || {
+                lines
+                    .iter()
+                    .flat_map(|line| theirs.iter().map(move |wall| (line, wall)))
+            };
 
-            lines
-                .iter()
-                .any(|line| theirs.iter().any(|wall| meet(line, wall)))
-        });
+            pairs().any(|(line, wall)| meet(line, wall)).then(|| {
+                let sharing = pairs().any(|(line, wall)| shared(line, wall));
 
-        met.map(|other| [building.id, other.id])
+                ([building.id, other.id], sharing)
+            })
+        })
     })
     .collect()
 }
 
 /// Ends an edit of where `buildings` stand: refused where it made one touch another building
-/// (ADR 31), which it did not `before`. Named are the buildings in the way.
-pub fn untouched(scene: &Scene, buildings: &[Id], before: &[[Id; 2]]) -> Result<(), Refusal> {
+/// (ADR 31) which it did not `before`, or share ground with one it only stood against (ADR 30,
+/// amended 2026-12-03, #1036). Named are the buildings in the way.
+pub fn untouched(scene: &Scene, buildings: &[Id], before: &[Touch]) -> Result<(), Refusal> {
     let now = touching(scene, buildings);
+    let kept = |&(pair, sharing): &Touch| {
+        before
+            .iter()
+            .any(|&(was, shared)| was == pair && (shared || !sharing))
+    };
     let met: BTreeSet<Id> = now
         .iter()
-        .filter(|pair| !before.contains(pair))
-        .map(|&[_, other]| other)
+        .filter(|touch| !kept(touch))
+        .map(|&([_, other], _)| other)
         .collect();
 
     if met.is_empty() {

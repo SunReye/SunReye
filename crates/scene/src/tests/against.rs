@@ -215,3 +215,39 @@ fn standing_on_its_own_against_it_it_reshapes_and_moves_off_but_not_back() {
         Err(Code::TouchingBuilding)
     );
 }
+
+#[test]
+fn either_answer_saves_and_loads() {
+    for join in [false, true] {
+        let mut engine = house(30.0);
+        let mut call = garage(&engine, 30.0);
+
+        call["against"] = json!({"building": 1, "join": join});
+        apply(&mut engine, &call).unwrap();
+
+        let saved = engine.save().unwrap();
+        let mut loaded = Engine::default();
+
+        loaded.load(&saved).unwrap();
+
+        assert_eq!(loaded.save().unwrap(), saved, "join {join}");
+    }
+}
+
+#[test]
+fn standing_against_it_a_move_or_a_resize_into_it_is_refused() {
+    let mut engine = house(0.0);
+    let mut call = garage(&engine, 0.0);
+
+    call["against"] = json!({"building": 1, "join": false});
+    apply(&mut engine, &call).unwrap();
+
+    let into = json!({"op": "move", "ids": [13], "offset": [-1.0, 0.0]});
+
+    assert_eq!(
+        apply(&mut engine, &into)
+            .map(|_| ())
+            .map_err(|refusal| refusal.code),
+        Err(Code::TouchingBuilding)
+    );
+}
