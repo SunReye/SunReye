@@ -3,7 +3,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
-import { boxed, type Box, type Seen } from "./box.ts";
+import { withBoxed, type Box, type Seen } from "./box.ts";
 import { Across, type Reach } from "./across.ts";
 import { edits, keptBy, toggled, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, shownIn, unavailableOf, type Item, type Menu } from "./menu.ts";
@@ -112,9 +112,14 @@ export class Picks {
   }
 
   /** Opens the menu of a mode's own `items` at `at`: the selection stays. */
-  open(at: Pixel, items: readonly Item[]): void {
-    this.#menu = { at, items };
+  open(at: Pixel, items: readonly Item[], about = false): void {
+    this.#menu = { at, items, ...(about && { about }) };
     this.#changed();
+  }
+
+  /** A list row's object, or none: outlined faintly. */
+  hovering(picked: Picked | undefined): void {
+    if (this.#hover.over(this.#engine, picked, false, [0, 0])) this.#changed();
   }
 
   /** A mouse or pen over `ray`, or gone: what it would pick is outlined faintly. */
@@ -130,14 +135,9 @@ export class Picks {
   box(box: Box, seen: Seen): void {
     const kind = this.across.boxed(this.#filter);
     const ids = kind === undefined ? [] : this.#known.ofKind(kind);
-    const kept = this.#selection;
-
-    const added = boxed(this.#engine, ids, box, seen).flatMap((id): Picked[] =>
-      kind === undefined || kept.some((each) => each.id === id) ? [] : [{ id, kind }],
-    );
 
     this.#spot = undefined;
-    this.#select([...kept, ...added]);
+    this.#select(withBoxed(this.#engine, [kind, ids], this.#selection, [box, seen]));
   }
 
   /** Closes the menu; false where none is open. */

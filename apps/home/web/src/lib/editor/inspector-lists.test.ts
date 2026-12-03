@@ -9,6 +9,7 @@ import type { Operation } from "@sunreye/scene";
 import { dragArrow } from "./transform.harness.ts";
 import { A, B, ON_A, twoHouses } from "./selecting.harness.ts";
 import { dormered, DORMERS, GABLED } from "./shapes.harness.ts";
+import { headingOf } from "../../../../../../packages/builder/src/editor/menu-shape.ts";
 import { rowWords, titlesOf } from "../../../../../../packages/builder/src/editor/row-words.ts";
 
 test("in Select the editor opens on the Buildings list, a level without kinds lists nothing, the Equipment level only the grid object", () => {
@@ -203,4 +204,34 @@ test("in Select the first building is called Haus, later ones Gebäude 2 and on,
   expect(editor.view.listed.filter(({ depth }) => depth === 0).map((row) => rowWords(row))).toEqual(
     ["Haus", "Gebäude 2"],
   );
+});
+
+test("in Select a pointer over a list row outlines its object faintly, and off it takes the outline away", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.act("level.buildings");
+  editor.over(B.building);
+
+  expect(editor.view.outline.hovered).toEqual([...B.meshes]);
+  expect(editor.view.selection).toEqual([]);
+
+  editor.over();
+
+  expect(editor.view.outline.hovered).toEqual([]);
+});
+
+test("in Select the page's menu button opens the selection's menu, titled by its name and facts", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.act("level.buildings");
+  editor.select(B.building);
+  editor.menu([40, 40]);
+
+  const { menu } = editor.view;
+
+  expect(menu).toMatchObject({ at: [40, 40], about: true });
+  expect(menu?.items.map(({ action }) => action)).toContain("delete");
+  expect(headingOf(editor.view)).toMatchObject({ name: "Gebäude 2" });
+  // The selection stays.
+  expect(editor.view.selection).toEqual([B.part]);
 });

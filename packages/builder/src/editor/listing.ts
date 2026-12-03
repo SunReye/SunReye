@@ -186,6 +186,13 @@ export class Listing {
     return this.#rows;
   }
 
+  /** Outlines the object of the row `id` a pointer is over, or none. */
+  over(id?: Id): void {
+    const kind = id === undefined ? undefined : pickedAs(this.#picks.known.elementOf(id));
+
+    this.#picks.hovering(id === undefined || kind === undefined ? undefined : { id, kind });
+  }
+
   /** Selects the object of a row clicked, where the filter picks it; answers what it selected. A
    * building of one part is its part. */
   select(clicked: Id): Picked | undefined {

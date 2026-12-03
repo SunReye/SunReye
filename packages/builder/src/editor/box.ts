@@ -2,6 +2,7 @@
 // its meshes shows inside it. The meshes are read when the box is let go, and none is kept.
 import type { Engine, Id } from "@sunreye/scene";
 import { pixelOf, type Camera, type Canvas, type Pixel } from "./camera.ts";
+import type { Kind, Picked } from "./filter.ts";
 
 /** A box on the canvas between two corners, in either order. */
 export interface Box {
@@ -55,4 +56,18 @@ export function boxed(
       ({ positions }) => inside(positions, box, seen),
     );
   });
+}
+
+/** `kept` with each of `ids` of `kind` wholly in `box` added. */
+export function withBoxed(
+  engine: Pick<Engine, "read">,
+  [kind, ids]: readonly [Kind | undefined, readonly Id[]],
+  kept: readonly Picked[],
+  [box, seen]: readonly [Box, Seen],
+): readonly Picked[] {
+  const added = boxed(engine, ids, box, seen).flatMap((id): Picked[] =>
+    kind === undefined || kept.some((each) => each.id === id) ? [] : [{ id, kind }],
+  );
+
+  return [...kept, ...added];
 }
