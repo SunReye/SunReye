@@ -1,21 +1,14 @@
 // The occlusion bake over a model (ADR 35 Occlusion bake): what a bake covers, laid out alike by
 // the browser that bakes and by every view, and a stored bake drawn by a view over its model.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's meshes, materials and scene. */
-import {
-  DataTexture,
-  InstancedMesh,
-  LinearFilter,
-  type Material,
-  Mesh,
-  Raycaster,
-  RedFormat,
-  Vector3,
-} from "three";
+import { type DataTexture, InstancedMesh, type Material, Mesh, Raycaster, Vector3 } from "three";
+import { aoMapped, aoTexture } from "../scene/ao-map.ts";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
-import { atlas, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
+import { atlas, freed, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
 import { openness } from "../scene/openness.ts";
 import type { Model } from "./model.ts";
+import type { Baking } from "./parking.ts";
 import type { Renderer } from "./renderer.ts";
 
 /** What the bake covers: the engine's meshes in the order of their element ids, whatever is
@@ -32,24 +25,14 @@ export function covered({ solids, group }: Model): Meshes {
 const materialsOf = ({ material }: Mesh): Material[] =>
   Array.isArray(material) ? material : [material];
 
-/** The map as a texture its surfaces read through `uv1`, row 0 at v = 0. */
-function textureOf(map: Uint8Array): DataTexture {
-  const texture = new DataTexture(map, SIDE, SIDE, RedFormat);
-
-  texture.channel = 1;
-  texture.magFilter = texture.minFilter = LinearFilter;
-  texture.needsUpdate = true;
-
-  return texture;
-}
-
 interface Shown {
   readonly texture: DataTexture;
   readonly map: Uint8Array;
   readonly materials: ReadonlySet<Material>;
   readonly decals: readonly Mesh[];
   /** What a car stands on: the receivers, and the ground under them. */
-  readonly under: readonly Mesh[];
+  readonly receivers: readonly Mesh[];
+  readonly ground: Mesh;
 }
 
 /** How high over the ground the sky a car sees is read: above a path or a terrace, below a
@@ -60,7 +43,7 @@ const DOWN = new Vector3(0, -1, 0);
 
 /** A stored bake drawn over what `renderer` draws, live occlusion off, until dropped. */
 export class ShownBake {
-  readonly #on: ReturnType<Renderer["baking"]>;
+  readonly #on: Baking;
   #shown: Shown | undefined;
   #stopped = false;
 
@@ -81,14 +64,14 @@ export class ShownBake {
 
     // A view stopped while the bake was read draws nothing more.
     if (this.#stopped || (await fingerprint(laid)) !== stored.fingerprint) {
-      for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
+      freed(laid);
 
       return false;
     }
 
     this.drop();
 
-    const texture = textureOf(stored.map);
+    const texture = aoTexture(stored.map, SIDE);
     const materials = new Set<Material>();
 
     for (const [i, solid] of meshes.receivers.entries()) {
@@ -98,13 +81,19 @@ export class ShownBake {
       for (const material of materialsOf(solid)) materials.add(material);
     }
 
-    this.#aoMapped(materials, texture);
+    aoMapped(materials, texture);
 
     const decals = groundBake(laid.ground, texture);
-    const under = [...meshes.receivers, new Mesh(laid.ground)];
 
     this.#on.studio.scene.add(...decals);
-    this.#shown = { texture, map: stored.map, materials, decals, under };
+    this.#shown = {
+      texture,
+      map: stored.map,
+      materials,
+      decals,
+      receivers: meshes.receivers,
+      ground: new Mesh(laid.ground),
+    };
     this.#on.shown((x, z) => this.sky(x, z) ?? 1);
 
     return true;
@@ -119,7 +108,7 @@ export class ShownBake {
     if (shown === undefined) return undefined;
 
     const [hit] = new Raycaster(new Vector3(x, STANDING, z), DOWN).intersectObjects(
-      [...shown.under],
+      [...shown.receivers, shown.ground],
       false,
     );
 
@@ -140,9 +129,9 @@ export class ShownBake {
 
     this.#shown = undefined;
     this.#on.shown();
-    this.#aoMapped(shown.materials, null);
+    aoMapped(shown.materials, null);
     shown.texture.dispose();
-    shown.under.at(-1)?.geometry.dispose();
+    shown.ground.geometry.dispose();
 
     for (const decal of shown.decals) {
       decal.removeFromParent();
@@ -150,13 +139,5 @@ export class ShownBake {
 
       for (const material of materialsOf(decal)) material.dispose();
     }
-  }
-
-  #aoMapped(materials: ReadonlySet<Material>, texture: DataTexture | null): void {
-    for (const material of materials)
-      if ("aoMap" in material) {
-        material.aoMap = texture;
-        material.needsUpdate = true;
-      }
   }
 }

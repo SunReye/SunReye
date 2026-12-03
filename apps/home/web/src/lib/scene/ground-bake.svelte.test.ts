@@ -16,7 +16,13 @@ import {
 import { look } from "./probe.harness.ts";
 import { mean, SIDE } from "./studio-pixels.harness.ts";
 import { Aerial, pictureOf } from "../../../../../../packages/builder/src/scene/aerial.ts";
+import { aoTexture } from "../../../../../../packages/builder/src/scene/ao-map.ts";
 import { groundBake } from "../../../../../../packages/builder/src/scene/ground-bake.ts";
+import {
+  atlas,
+  bake,
+  SIDE as BAKED,
+} from "../../../../../../packages/builder/src/scene/occlusion-bake.ts";
 import { daylight, theme } from "../../../../../../packages/builder/src/scene/light.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
 
@@ -171,4 +177,42 @@ test("a ground bake drawn at half its opacity darkens half as much", () => {
   const [west, east] = halves(opened);
 
   expect(west / east).toBeCloseTo(0.73, 1);
+});
+
+/** The mean colour channel of a few pixels around the ground point at `x`, `z`. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- reads its GL context.
+function at(opened: Studio, x: number, z: number): number {
+  const gl = opened.renderer.getContext();
+  const seen = new Vector3(x, 0, z).project(opened.camera);
+  const [column, row] = [seen.x, seen.y].map((v) => Math.round(((v + 1) / 2) * SIDE) - 2);
+  const pixels = new Uint8Array(5 * 5 * 4);
+
+  gl.readPixels(column ?? 0, row ?? 0, 5, 5, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  return mean([...pixels].filter((_, i) => i % 4 !== 3));
+}
+
+// The bake as the baker makes it, not a map drawn by hand: a wall 8 m tall north to south at
+// x = -6 closes half the sky at its foot. The wall is baked, not drawn, so only the image shows.
+test("over the aerial image a real wall's bake darkens the image at the wall's foot", async () => {
+  const opened = above();
+  const wall = new Mesh(new BoxGeometry(0.3, 8, 20), new MeshStandardMaterial());
+
+  wall.position.set(-6, 4, 0);
+  wall.updateMatrixWorld();
+
+  const laid = atlas({ receivers: [wall], occluders: [] });
+  const map = aoTexture(await bake(opened.renderer, laid), BAKED);
+
+  aerialOver(opened);
+  opened.scene.add(...groundBake(laid.ground, map));
+  opened.render();
+
+  const [foot, out, open] = [at(opened, -5.6, 0), at(opened, -3.4, 0), at(opened, 6, 0)];
+
+  expect(open).toBeGreaterThan(150);
+  expect(foot).toBeLessThan(open * 0.9);
+  // Darkest at the foot, lighter away from the wall, never lighter than the open.
+  expect(foot).toBeLessThan(out);
+  expect(out).toBeLessThanOrEqual(open);
 });

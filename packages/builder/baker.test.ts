@@ -146,3 +146,28 @@ test("bakes asked for together run one after the other", async () => {
   expect(baked()).toBe(2);
   expect(overlapped()).toBe(false);
 });
+
+test("a body's bake waits for a scene's bake under way: one GPU, whichever Baker asks", async () => {
+  const shared = { busy: false, overlapped: false };
+
+  const baker = (): Baker => {
+    const { baking } = canvas({});
+
+    return new Baker(core({}).bakes, {
+      ...baking,
+      bake: async () => {
+        shared.overlapped ||= shared.busy;
+        shared.busy = true;
+        await Promise.resolve();
+        await Promise.resolve();
+        shared.busy = false;
+
+        return { map: new Uint8Array(SIDE * SIDE).fill(200), fingerprint: "cd".repeat(32) };
+      },
+    });
+  };
+
+  await Promise.all([baker().bake(KEY), baker().bake(KEY)]);
+
+  expect(shared.overlapped).toBe(false);
+});

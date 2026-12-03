@@ -76,6 +76,24 @@ test("with its bake the view's surfaces take it, and live occlusion is off at ev
     }
 });
 
+test("without a bake the view draws live occlusion as before: from Mittel up on the full tier alone", () => {
+  const renderer = shown();
+
+  for (const level of LEVELS)
+    for (const tier of ["full", "lite", "still"] as const) {
+      quality.choice = level;
+      motion.setting = tier === "still" ? "auto" : tier;
+      motion.lowPower = tier === "still";
+      flushSync();
+
+      expect([level, tier, occluded(renderer)]).toEqual([
+        level,
+        tier,
+        level !== "low" && tier === "full",
+      ]);
+    }
+});
+
 test("a bake of another atlas is not drawn: live occlusion as before", async () => {
   const renderer = shown();
 

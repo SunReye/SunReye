@@ -24,14 +24,14 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::{Code, INTERNAL, Problem, ProblemDetails, internal};
-use crate::cars::capped;
+use crate::cars::{capped, is_digest};
 use crate::layout::Layouts;
 
 /// The largest upload, in bytes: a 1024 by 1024 grey PNG is about a megabyte.
 const MAX: usize = 4 * 1024 * 1024;
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// A scene's bake's file name ends so, after its key; a car body's own files end otherwise.
-pub const SUFFIX: &str = ".scene.png";
+pub const SCENE_SUFFIX: &str = ".scene.png";
 /// A car body's bake's file name ends so, after the body's id.
 pub const BODY_SUFFIX: &str = ".body.png";
 
@@ -44,7 +44,7 @@ struct Kind {
 
 const SCENE: Kind = Kind {
     side: 1024,
-    suffix: SUFFIX,
+    suffix: SCENE_SUFFIX,
 };
 const BODY: Kind = Kind {
     side: 512,
@@ -94,7 +94,7 @@ impl OcclusionBakes {
 
     /// The bake of `kind` stored under `id`, or why not.
     async fn read(&self, kind: Kind, id: &str) -> Response {
-        if !is_key(id) {
+        if !is_digest(id) {
             return NONE.into_response();
         }
 
@@ -109,9 +109,7 @@ impl OcclusionBakes {
 
     /// Stores `request` as the bake of `kind` under `id`, once it is one.
     async fn write(&self, kind: Kind, id: &str, request: Body) -> Result<StatusCode, Problem> {
-        let bytes = capped(request, MAX)
-            .await
-            .map_err(|e| if e.code == Code::CarSize { SIZE } else { e })?;
+        let bytes = capped(request, MAX, SIZE).await?;
 
         check(&bytes, kind.side)?;
 
@@ -190,7 +188,7 @@ fn delete_but(dir: &std::path::Path, keep: &BTreeSet<String>) -> std::io::Result
     for entry in entries {
         let name = entry?.file_name().to_string_lossy().into_owned();
 
-        if let Some(key) = name.strip_suffix(SUFFIX).filter(|key| is_key(key))
+        if let Some(key) = name.strip_suffix(SCENE_SUFFIX).filter(|key| is_digest(key))
             && !keep.contains(key)
         {
             std::fs::remove_file(dir.join(&name))?;
@@ -198,11 +196,6 @@ fn delete_but(dir: &std::path::Path, keep: &BTreeSet<String>) -> std::io::Result
     }
 
     Ok(())
-}
-
-/// A key: 64 lowercase hex digits.
-fn is_key(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// The occlusion bake of the scene whose key is given.
@@ -232,7 +225,7 @@ async fn upload_bake(
     Path(key): Path<String>,
     request: Body,
 ) -> Result<StatusCode, Problem> {
-    if !is_key(&key) {
+    if !is_digest(&key) {
         return Err(NONE);
     }
 
@@ -269,8 +262,8 @@ async fn upload_body_bake(
     Path(id): Path<String>,
     request: Body,
 ) -> Result<StatusCode, Problem> {
-    let body = bakes.dir.join(format!("{id}.glb"));
-    let uploaded = is_key(&id)
+    let body = crate::cars::file(&bakes.dir, &id);
+    let uploaded = is_digest(&id)
         && tokio::task::spawn_blocking(move || body.is_file())
             .await
             .map_err(internal)?;

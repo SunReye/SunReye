@@ -4,11 +4,14 @@
 // own atlas from the same meshes and takes the bake only where the fingerprints agree: another
 // three.js or JS engine may pack the charts otherwise for the same key.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- typed arrays and three.js geometry. */
-import type { BufferGeometry } from "three";
-import { SIDE, type Atlas } from "./occlusion-bake.ts";
+import type { BufferGeometry, WebGLRenderer } from "three";
+import { bake, freed, SIDE, type Atlas } from "./occlusion-bake.ts";
 
 /** The `tEXt` keyword the fingerprint is stored under. */
 const ATLAS_TEXT = "sunreye-atlas";
+
+/** The bytes every PNG starts with. */
+const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Steps a texel a uv is told in: a difference under an eighth of a texel is none. */
 const STEPS = 8;
@@ -47,7 +50,7 @@ export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Arra
     rows.set(map.subarray((side - 1 - row) * side, (side - row) * side), row * (side + 1) + 1);
 
   return joined([
-    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    SIGNATURE,
     chunk("IHDR", header(side)),
     chunk("tEXt", new TextEncoder().encode(`${ATLAS_TEXT}\0${atlas}`)),
     chunk("IDAT", await deflated(rows)),
@@ -59,6 +62,15 @@ export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Arra
 export interface Stored {
   readonly map: Uint8Array;
   readonly fingerprint: string;
+}
+
+/** The bake of `laid` on `renderer`'s GPU as it is stored, `laid` freed after. */
+export async function storedBake(renderer: WebGLRenderer, laid: Atlas): Promise<Stored> {
+  try {
+    return { map: await bake(renderer, laid), fingerprint: await fingerprint(laid) };
+  } finally {
+    freed(laid);
+  }
 }
 
 /** The bake of `side`² `png` holds, as `encoded` wrote it; none for bytes that are not one. */
@@ -107,8 +119,6 @@ interface Chunk {
   readonly type: string;
   readonly data: Uint8Array;
 }
-
-const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** `png`'s chunks, each whose checksum holds; none where it is no PNG or one does not. */
 function chunksOf(png: Uint8Array): Chunk[] | undefined {

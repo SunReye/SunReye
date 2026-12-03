@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
 import type { Neighbour, Reading } from "./index.d.ts";
-import { openEngine } from "./index.js";
+import { bakeKeyOf, openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(new URL("../pv-wasm/dist/pv.wasm", import.meta.url)).bytes(),
@@ -11,6 +11,9 @@ const { instance } = await WebAssembly.instantiate(
 
 /** The key `crates/scene/src/tests/bake_key.rs` pins for this rectangle: 4 m by 3 m, walls 2.5 m. */
 const RECTANGLE_KEY = "ab1ba1ce81e6167de58ec0b0881995be9fee2b1da6940963d12ae5cf01ade71d";
+
+/** The key the crate pins for that rectangle with `WALL` shown around it. */
+const NEIGHBOURED_KEY = "f898b518b967eef6ae9f5f0701c53824656b4d5ef2a5afb6c0da550811f2a09e";
 
 const WALL: Neighbour = {
   id: "DEHE0001",
@@ -44,6 +47,31 @@ function drawn() {
 
 test("the browser's build gives the key the native build pins", () => {
   expect(drawn().engine.bakeKey()).toBe(RECTANGLE_KEY);
+});
+
+test("the browser's build gives the key with a shown neighbour the native build pins", () => {
+  const { engine } = drawn();
+
+  engine.surround([WALL]);
+
+  expect(engine.bakeKey()).toBe(NEIGHBOURED_KEY);
+});
+
+test("the key, or none while the engine refuses one during a drag", () => {
+  const { engine } = drawn();
+
+  expect(bakeKeyOf(engine)).toBe(RECTANGLE_KEY);
+
+  engine.begin({
+    op: "drawRectangle",
+    corners: [
+      [9, -3],
+      [6, 0],
+    ],
+    eaveHeight: 2.5,
+  });
+
+  expect(bakeKeyOf(engine)).toBeUndefined();
 });
 
 test("a neighbour shown changes the key, one deleted gives it back", () => {

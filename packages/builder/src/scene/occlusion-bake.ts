@@ -1,6 +1,6 @@
 // The occlusion bake (ADR 35 Occlusion bake): the ambient occlusion of a scene's static meshes,
 // ray-traced once in the browser into one 1024² map, 128 stratified rays a texel blurred by one
-// texel, whatever the 3D quality. Ported from the ray-traced spike (notes/webgpu-gi-spike/rt).
+// texel, whatever the 3D quality.
 //
 // Only the map is stored, so a view lays the same UVs again from the same meshes: `atlas` is the
 // one place they are laid, and depends on nothing but the meshes, their order and their places.
@@ -60,6 +60,11 @@ export interface Atlas {
   readonly triangles: Float32Array;
   /** Each receiver's place in the world, then the ground's (none), as the atlas was laid. */
   readonly places: readonly Matrix4[];
+}
+
+/** Frees the geometries `laid` holds: the caller owns them once an atlas is laid. */
+export function freed({ receivers, ground }: Pick<Atlas, "receivers" | "ground">): void {
+  for (const geometry of [...receivers, ground]) geometry.dispose();
 }
 
 /** How a map is laid: its side, and how far its ground reaches past the meshes, in metres. */

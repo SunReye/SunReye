@@ -2,7 +2,7 @@
 // its GPU and uploads it under the scene's key. Nothing waits for it and nothing shows: a browser
 // that draws in software, a key the core holds already or a scene edited since bakes nothing, and
 // a failure is dropped, leaving the fallback until a later Save.
-import { encoded } from "../scene/bake-file.ts";
+import { encoded, type Stored } from "../scene/bake-file.ts";
 
 /** Where the host keeps the bakes: Home's core (ADR 9). */
 export interface Bakes {
@@ -21,12 +21,23 @@ export interface Baking {
   /** Holds the frame watch until the release: a bake's frames are no evidence of the scene's cost. */
   readonly hold: () => () => void;
   /** The map of the scene as it stands, and the fingerprint of the atlas it was baked on. */
-  readonly bake: () => Promise<{ readonly map: Uint8Array; readonly fingerprint: string }>;
+  readonly bake: () => Promise<Stored>;
 }
 
-/** The bake under way, a scene's or a car body's: the next waits for it, one GPU and one upload
- * at a time. */
-let last: Promise<unknown> = Promise.resolve();
+/** A queue: each task runs once the one before has settled; a failure is dropped. */
+function queue(): (task: () => Promise<void>) => Promise<void> {
+  let last: Promise<unknown> = Promise.resolve();
+
+  return async (task) => {
+    const run = last.then(task).catch(() => null);
+
+    last = run;
+    await run;
+  };
+}
+
+/** The bakes, a scene's or a car body's, whichever Baker asks: one GPU and one upload at a time. */
+const onGpu = queue();
 
 export class Baker {
   readonly #bakes: Bakes;
@@ -40,10 +51,7 @@ export class Baker {
   /** Bakes the scene kept under `key`, after any bake under way; resolves once done or dropped. */
   async bake(key: string): Promise<void> {
     // A failure is dropped: the version keeps the fallback until a later Save.
-    const run = last.then(() => this.#run(key)).catch(() => null);
-
-    last = run;
-    await run;
+    await onGpu(() => this.#run(key));
   }
 
   async #run(key: string): Promise<void> {
@@ -53,7 +61,7 @@ export class Baker {
     if (this.#baking.key() !== key) return;
 
     const release = this.#baking.hold();
-    let baked: Awaited<ReturnType<Baking["bake"]>>;
+    let baked: Stored;
 
     try {
       baked = await this.#baking.bake();

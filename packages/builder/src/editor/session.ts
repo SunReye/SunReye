@@ -3,7 +3,7 @@
 // the day chosen, and the draft mirrored in the browser. The dot clears only once the store kept
 // what is shown.
 import { keyed } from "./key.ts";
-import type { Engine, Id } from "@sunreye/scene";
+import { bakeKeyOf, type Engine, type Id } from "@sunreye/scene";
 import { Mirror, type Drafts } from "./draft.ts";
 import type { Picks } from "./picks.ts";
 import type { Bakes } from "./baker.ts";
@@ -168,14 +168,11 @@ export class Session {
 
     this.#shown = { unsaved, saving: true, day, restore };
 
-    const key = this.#engine.bakeKey();
-
     void this.#written(
       { document, appliesFrom: midnight(day) },
       this.#made,
       picks,
-      // Refused during a drag, as the save above would have been.
-      key instanceof Object ? undefined : key,
+      bakeKeyOf(this.#engine),
     );
   }
 

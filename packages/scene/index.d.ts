@@ -3,4 +3,6 @@
 
 export type * from "./schema.d.ts";
 
+export * from "./bake-key.js";
+
 export * from "./engine.js";

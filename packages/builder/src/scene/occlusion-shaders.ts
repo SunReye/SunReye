@@ -1,7 +1,6 @@
-// The occlusion bake's GLSL (ADR 35 Occlusion bake), ported from the ray-traced spike
-// (notes/webgpu-gi-spike/rt): each surface drawn flat into its place in the atlas, a fan of rays
-// a texel traced against every triangle, and a resolve that averages the passes, fills each
-// chart's padding and blurs by one texel.
+// The occlusion bake's GLSL (ADR 35 Occlusion bake): each surface drawn flat into its place in
+// the atlas, a fan of rays a texel traced against every triangle, and a resolve that averages the
+// passes, fills each chart's padding and blurs by one texel.
 import { BVHShaderGLSL } from "three-mesh-bvh";
 
 /** Within this, metres, an occluder counts in full at the surface and fades out by its end. */

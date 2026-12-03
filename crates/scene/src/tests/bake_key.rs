@@ -13,6 +13,9 @@ use crate::{Engine, Neighbour, ReadyRoof, Shown};
 /// The key of the rectangle of `draw_rectangle`, pinned: the WASM build must give the same.
 const RECTANGLE_KEY: &str = "ab1ba1ce81e6167de58ec0b0881995be9fee2b1da6940963d12ae5cf01ade71d";
 
+/// The key of that rectangle with `neighbour("DEHE0001", Shown::Shown)` around it, pinned alike.
+const NEIGHBOURED_KEY: &str = "f898b518b967eef6ae9f5f0701c53824656b4d5ef2a5afb6c0da550811f2a09e";
+
 fn drawn() -> Engine {
     let mut engine = Engine::default();
 
@@ -172,6 +175,15 @@ fn a_shown_neighbour_is_in_the_key() {
     engine.surround(vec![neighbour("DEHE0001", Shown::Shown)]);
 
     assert_ne!(key(&engine), bare);
+}
+
+#[test]
+fn the_key_with_a_shown_neighbour_is_pinned() {
+    let mut engine = drawn();
+
+    engine.surround(vec![neighbour("DEHE0001", Shown::Shown)]);
+
+    assert_eq!(key(&engine), NEIGHBOURED_KEY);
 }
 
 #[test]
