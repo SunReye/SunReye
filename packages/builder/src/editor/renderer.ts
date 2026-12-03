@@ -112,6 +112,12 @@ export class Renderer {
     this.#ask();
   }
 
+  /** The model and the GPU this canvas draws it with, which an occlusion bake reads (ADR 35). */
+  // oxlint-disable-next-line typescript/explicit-function-return-type -- the model and the studio's own renderer, as they are.
+  baking() {
+    return { model: this.#model, gl: this.#stage.studio.renderer };
+  }
+
   /** The irradiance maps as the page's sight of them stands, drawn on the roof faces the model
    * draws; none clears them. A change nothing in them draws asks for no frame. */
   maps(sighted: Mapped | undefined): void {

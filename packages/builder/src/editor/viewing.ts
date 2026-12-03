@@ -6,7 +6,8 @@
 import { openEngine, type Engine, type FlowLine, type Id } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
 import { motion } from "../motion/tier.svelte.ts";
-import { flown, shown } from "./canvases.ts";
+import { shown } from "./canvas-drawn.ts";
+import { flown } from "./canvases.ts";
 import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";

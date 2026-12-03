@@ -6,6 +6,7 @@ import { keyed } from "./key.ts";
 import type { Engine, Id } from "@sunreye/scene";
 import { Mirror, type Drafts } from "./draft.ts";
 import type { Picks } from "./picks.ts";
+import type { Bakes } from "./baker.ts";
 
 /** Why a Save was not kept: the core's code (ADR 9), or none where the core was not reached. */
 export interface Unkept {
@@ -34,6 +35,8 @@ export interface LayoutVersion {
 export interface Store {
   /** Writes one layout version: kept, or why it is not. */
   readonly save: (version: LayoutVersion) => Promise<Kept | Unkept>;
+  /** Where the scenes' occlusion bakes are kept (ADR 35); none where the host keeps none. */
+  readonly bakes?: Bakes;
 }
 
 export interface Saving {
@@ -61,6 +64,8 @@ export interface Opened {
   readonly drafts?: Drafts | undefined;
   /** Told when a Save's answer changes what the session shows. */
   readonly changed: () => void;
+  /** Told the bake key of a scene a Save kept, where nothing was edited since. */
+  readonly bake?: ((key: string) => void) | undefined;
 }
 
 const two = (n: number): string => String(n).padStart(2, "0");
@@ -89,16 +94,18 @@ export class Session {
   readonly #engine: Readonly<Engine>;
   readonly #store: Store;
   readonly #changed: () => void;
+  readonly #bake: ((key: string) => void) | undefined;
   readonly #mirror: Mirror;
   /** Steps made, and how many of them the store has kept. */
   #made = 0;
   #kept = 0;
   #shown: Saving;
 
-  constructor({ engine, store, now, idle, drafts, changed }: Readonly<Opened>) {
+  constructor({ engine, store, now, idle, drafts, changed, bake }: Readonly<Opened>) {
     this.#engine = engine;
     this.#store = store;
     this.#changed = changed;
+    this.#bake = bake;
     this.#mirror = new Mirror({ engine, drafts, idle });
     this.#shown = {
       unsaved: false,
@@ -160,7 +167,16 @@ export class Session {
     const { unsaved, day, restore } = this.#shown;
 
     this.#shown = { unsaved, saving: true, day, restore };
-    void this.#write({ document, appliesFrom: midnight(day) }, this.#made, picks);
+
+    const key = this.#engine.bakeKey();
+
+    void this.#written(
+      { document, appliesFrom: midnight(day) },
+      this.#made,
+      picks,
+      // Refused during a drag, as the save above would have been.
+      key instanceof Object ? undefined : key,
+    );
   }
 
   /** Chooses the day the layout applies from, `YYYY-MM-DD`. */
@@ -184,14 +200,32 @@ export class Session {
     this.#shown = { ...this.#shown, restore: false };
   }
 
-  async #write(version: LayoutVersion, steps: number, picks: Pick<Picks, "take">): Promise<void> {
+  /** Writes `version`, made at `steps`; once kept with nothing edited since, tells `key`, the
+   * scene's bake key: an edit since is a later Save's. */
+  async #written(
+    version: LayoutVersion,
+    steps: number,
+    picks: Pick<Picks, "take">,
+    key: string | undefined,
+  ): Promise<void> {
+    if ((await this.#write(version, steps, picks)) && key !== undefined) this.#bake?.(key);
+  }
+
+  /** Writes `version`, made at `steps`: whether the store kept it with nothing edited since. */
+  async #write(
+    version: LayoutVersion,
+    steps: number,
+    picks: Pick<Picks, "take">,
+  ): Promise<boolean> {
     const answer = await this.#store.save(version).catch((): Unkept => ({}));
     const taken = "appliesFrom" in answer;
 
     // A step made since is not in what was kept: the dot stays, and so does its draft.
     if (taken) this.#kept = steps;
 
-    if (taken && this.#made === this.#kept) this.#mirror.drop();
+    const whole = taken && this.#made === this.#kept;
+
+    if (whole) this.#mirror.drop();
 
     const { day, restore } = this.#shown;
 
@@ -205,5 +239,7 @@ export class Session {
 
     if (!taken && answer.modules !== undefined) picked(picks, answer.modules);
     this.#changed();
+
+    return whole;
   }
 }

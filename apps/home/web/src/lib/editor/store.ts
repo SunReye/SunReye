@@ -1,5 +1,6 @@
 // The editor's store as Home answers it (ADR 25): a Save is one layout version written through the
-// core's layout route (ADR 9), answered with the day it applies from and its warnings in words.
+// core's layout route (ADR 9), answered with the day it applies from and its warnings in words;
+// the scene's occlusion bakes go to the core's bake route by key (ADR 35).
 import type { Kept, Store } from "@sunreye/builder/editor";
 import type { Core } from "../api/core.ts";
 import type { Layout } from "@sunreye/scene";
@@ -16,8 +17,18 @@ const warningsOf = ({ strings, warnings }: Layout): Kept["warnings"] =>
   );
 
 /** Where the editor keeps its layout: `core`. */
-export function homeStore(core: Pick<Core, "saveDocument">): Store {
+export function homeStore(
+  core: Pick<Core, "saveDocument" | "occlusionBake" | "uploadOcclusionBake">,
+): Store {
   return {
+    bakes: {
+      has: async (key) => !("problem" in (await core.occlusionBake(key))),
+      put: async (key, png) => {
+        const put = await core.uploadOcclusionBake(key, png);
+
+        if (put !== undefined) throw new Error(put.problem);
+      },
+    },
     save: async (version) => {
       const saved = await core.saveDocument(version);
 

@@ -1,16 +1,16 @@
 // The editor's canvases in the browser (#908, #927): one controller on an engine of its own, a
-// renderer per canvas drawing each answer, each canvas's pointers, size and camera told to it, the
-// views kept in the browser, a flight's frames played while one flies, and a held finger's long
-// press waited for.
+// renderer per canvas drawing each answer (`canvas-drawn.ts`), the views kept in the browser, a
+// flight's frames played while one flies, a held finger's long press waited for, and each scene a
+// Save kept baked on the first canvas's GPU (ADR 35 *Occlusion bake*).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
 import { Sight } from "../maps/sight.ts";
 import { motion } from "../motion/tier.svelte.ts";
-import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening, type Timed } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
-import { watchPointers } from "./pointers.ts";
+import { bakedOn } from "./bake-after-save.ts";
+import { drawn, type Drawing } from "./canvas-drawn.ts";
 import { fannedAerial, Renderer, type Aerials } from "./renderer.ts";
 import { SunPaths } from "./sun-path.ts";
 
@@ -37,78 +37,9 @@ export type Hosted = Pick<
     readonly kept: string;
     /** Where the browser mirrors the draft. */
     readonly draft: string;
-    readonly zones: Zones;
-    /** Told the canvas each press is on: its menu and box show over it. */
-    readonly pressed: (name: string) => void;
+    readonly zones: Drawing["zones"];
+    readonly pressed: Drawing["pressed"];
   };
-
-/** Draws `canvas`, the host's `name`, as `editor` shows it and tells `editor` its size; the answer
- * stops it and frees the renderer. */
-export function shown(
-  editor: Editor,
-  renderer: Renderer,
-  canvas: HTMLCanvasElement,
-  zones: Zones,
-  mapped: (filter: string) => boolean = () => false,
-): () => void {
-  const name = canvas.dataset["camera"] ?? "main";
-
-  const sized = new ResizeObserver(() => {
-    const size = { width: canvas.clientWidth, height: canvas.clientHeight };
-
-    editor.canvas({ ...size, zones }, name);
-    renderer.resize(size);
-  });
-
-  const unsubscribe = editor.subscribe((next) => {
-    renderer.look({ ...next, ...next.cameras[name], mapped: mapped(next.filter) });
-  });
-
-  sized.observe(canvas);
-  renderer.look({
-    ...editor.view,
-    ...editor.view.cameras[name],
-    mapped: mapped(editor.view.filter),
-  });
-
-  return () => {
-    sized.disconnect();
-    unsubscribe();
-    renderer.dispose();
-  };
-}
-
-/** What a canvas is drawn with beside its renderer: the zones and what a press tells, whether the
- * filter in force shows the irradiance maps, and where the pointer over it is told. */
-interface Drawing extends Pick<Hosted, "zones" | "pressed"> {
-  readonly mapped: (filter: string) => boolean;
-  readonly sight: Sight;
-}
-
-/** Draws `canvas`, the host's `name`, and tells `editor` its pointers and size. */
-function drawn(
-  editor: Editor,
-  renderer: Renderer,
-  canvas: HTMLCanvasElement,
-  { zones, pressed, mapped, sight }: Drawing,
-) {
-  const unwatch = watchPointers(
-    canvas,
-    editor,
-    canvas.dataset["camera"] ?? "main",
-    pressed,
-    (ray) => {
-      sight.read(ray);
-    },
-  );
-
-  const unshow = shown(editor, renderer, canvas, zones, mapped);
-
-  return () => {
-    unwatch();
-    unshow();
-  };
-}
 
 /** Milliseconds between the ticks that wait for a held finger to be a long press. */
 const HOLD_POLL = 50;
@@ -269,6 +200,7 @@ export function mounted(
     motion: () => motion.tier,
     ...browserKept(draft, kept),
     canvases: layout,
+    bake: bakedOn(drawing[0]?.renderer, engine, opening.store.bakes),
   });
 
   // The maps come from the results the editor runs, once it has them.
