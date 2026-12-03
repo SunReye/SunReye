@@ -5,6 +5,7 @@ import type { Element, Hit, Id } from "@sunreye/scene";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { frontmost, ownerOf, standingOf, type Standing } from "./landing.ts";
 import { LEVELS, type Level, type Levels } from "./levels.ts";
+import { isRoofKind, pickedAs } from "./roof-kinds.ts";
 
 /** What picking reads of the surfaces. */
 export interface Reach {
@@ -18,10 +19,12 @@ export interface Reach {
 
 /** What a hit on a roof item picks when the item is a window: the engine's hit says only "roof
  * item", and a window is the building's, a chimney the modules' (ADR 31, #1041). */
-const windowOf = (hit: Readonly<Hit>, element: Element | undefined): Picked | undefined =>
-  hit.kind === "roofItem" && element?.kind === "roofWindow"
-    ? { id: hit.id, kind: "roofWindow" }
-    : undefined;
+function windowOf(hit: Readonly<Hit>, element: Element | undefined): Picked | undefined {
+  const of = element?.kind;
+  const kind = isRoofKind(of) ? pickedAs(of) : undefined;
+
+  return hit.kind === "roofItem" && kind === "roofWindow" ? { id: hit.id, kind } : undefined;
+}
 
 export class Across {
   #reach: Reach | undefined;

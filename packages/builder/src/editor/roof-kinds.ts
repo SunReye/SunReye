@@ -1,16 +1,45 @@
 // The roof item kinds (ADR 35 *Roof items*) and what each takes. The engine decides which edits a
 // kind takes; this table says so ahead, for menus, grips and copies, and its test holds it to the
-// engine. A new roof kind is a row here.
+// engine; `picked` is the kind a filter lets pick it as. A new roof kind is a row here.
 import type { Derived } from "@sunreye/scene";
+import type { Kind } from "./filter.ts";
 
 export const ROOF_KINDS = {
-  roofChimney: { moves: true, turns: true, sizes: true, copies: true, added: true },
-  roofWindow: { moves: true, turns: true, sizes: true, copies: true, added: true },
+  roofChimney: {
+    moves: true,
+    turns: true,
+    sizes: true,
+    copies: true,
+    added: true,
+    picked: "roofItem",
+  },
+  roofWindow: {
+    moves: true,
+    turns: true,
+    sizes: true,
+    copies: true,
+    added: true,
+    picked: "roofWindow",
+  },
   /** Neither moved, turned, sized nor copied, and added by the engine only. */
-  existingPv: { moves: false, turns: false, sizes: false, copies: false, added: false },
+  existingPv: {
+    moves: false,
+    turns: false,
+    sizes: false,
+    copies: false,
+    added: false,
+    picked: "existingPv",
+  },
   /** Moved, turned and sized, never copied, and added on a level face's menu in Module (ADR 35
    * *Racks*). */
-  rackField: { moves: true, turns: true, sizes: true, copies: false, added: false },
+  rackField: {
+    moves: true,
+    turns: true,
+    sizes: true,
+    copies: false,
+    added: false,
+    picked: "rackField",
+  },
 } as const;
 
 export type RoofKind = keyof typeof ROOF_KINDS;
@@ -32,6 +61,9 @@ export const isRoofKind = (kind: string | undefined): kind is RoofKind =>
 export const ROOF_KIND_LIST: readonly RoofKind[] = Object.keys(ROOF_KINDS).filter((kind) =>
   isRoofKind(kind),
 );
+
+/** The kind a filter lets pick a roof item of `kind` as: a chimney is a roof item, a window its own. */
+export const pickedAs = (kind: RoofKind): Kind => ROOF_KINDS[kind].picked;
 
 /** Whether `value` is a roof item's. */
 export const isRoofItem = (value: Derived | undefined): value is RoofValue =>
