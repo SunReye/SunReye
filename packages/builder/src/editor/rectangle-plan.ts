@@ -4,7 +4,7 @@
 import type { Id, Operation } from "@sunreye/scene";
 import type { Field, Waits } from "./mode.ts";
 
-type PlaceRoof = Extract<Operation, { readonly op: "placeRoof" }>;
+export type PlaceRoof = Extract<Operation, { readonly op: "placeRoof" }>;
 
 /** The dormer a rectangle on a roof face makes, matching a drawn building's Satteldach: the
  * chooser changes it (#1035). */

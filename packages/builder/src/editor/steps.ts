@@ -40,13 +40,13 @@ export class Steps {
 
   /** Runs `operation` as one undo step and answers what it changed; refused, nothing. */
   answer(operation: Operation): Answer | undefined {
-    const result = this.#engine.apply(operation);
+    const result = this.attempt(operation);
 
-    return this.stepped(result) ? result : undefined;
+    return result !== undefined && "code" in result ? undefined : result;
   }
 
   /** As `answer`, but a refusal coded `asks` comes back untold: the mode asks the user. */
-  attempt(operation: Operation, asks: Code): Answer | Notice | undefined {
+  attempt(operation: Operation, asks?: Code): Answer | Notice | undefined {
     const result = this.#engine.apply(operation);
 
     if ("refused" in result && result.refused.code === asks) return result.refused;

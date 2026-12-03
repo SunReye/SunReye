@@ -8,11 +8,10 @@
 // wall on wall with another building asks first whether it joins it (ADR 31 *Against a
 // building*, #1036).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Id } from "@sunreye/scene";
+import type { Answer, Id, Operation } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { GROUND, levelOf, penned, type Level } from "./pen.ts";
 import { madeBy } from "./ready.ts";
-import type { Picked } from "./filter.ts";
 import { isJoining, partMadeOn } from "./joining.ts";
 import {
   alongLine,
@@ -182,38 +181,40 @@ class Drawing implements ChosenMode {
     this.#anchor = pixel;
   }
 
-  /** Stands the building on the wall drawn, `depth` square to it, and selects it; against
-   * another building's wall, asks first; refused, the wall stays. */
+  /** Stands the building on the wall drawn, `depth` square to it, or a dormer where the clicks
+   * are on a roof face, and selects it; refused, the wall stays. */
   #build(depth: number, desk: Desk): void {
     const [from, to] = this.#clicks;
+    const { standing } = this.#level;
 
     if (from === undefined || to === undefined) return;
 
-    const { standing } = this.#level;
+    if (standing !== "ground" && "face" in standing) this.#dormer(standing.face, depth, desk);
+    else this.#building(placing(from, to, depth), depth, desk);
+  }
 
-    if (standing !== "ground" && "face" in standing) {
-      const answer = desk.steps.answer(dormerOn(standing.face, from, to, depth));
+  /** A dormer over the rectangle on roof face `face`, selected. */
+  #dormer(face: Id, depth: number, desk: Desk): void {
+    const [from, to] = this.#clicks;
+    const answer = from && to && desk.steps.answer(dormerOn(face, from, to, depth));
 
-      if (answer !== undefined) this.#done(answer, desk.known.buildingOf(standing.face), desk);
+    if (answer !== undefined) this.#done(answer, desk.known.buildingOf(face), desk);
+  }
 
-      return;
-    }
+  /** The building `operation` stands, selected; against another building's wall, the mode asks
+   * first whether it joins it. */
+  #building(operation: Operation, depth: number, desk: Desk): void {
+    const answer = desk.steps.attempt(operation, "against_building");
+    const [building] = answer !== undefined && "code" in answer ? answer.ids : [];
 
-    const answer = desk.steps.attempt(placing(from, to, depth), "against_building");
-
-    if (answer === undefined) return;
-
-    if ("code" in answer) {
-      const [building] = answer.ids;
-
-      this.#asking = building === undefined ? undefined : { building, depth };
-    } else this.#done(answer, undefined, desk);
+    if (building !== undefined) this.#asking = { building, depth };
+    else if (answer !== undefined && !("code" in answer)) this.#done(answer, undefined, desk);
   }
 
   /** The building stood: the clicks go, and what it made is selected, else the building its new
    * part is of, as the filter picks. */
   #done(answer: Answer, on: Id | undefined, desk: Desk): void {
-    const made: readonly Picked[] = on === undefined ? madeBy(answer) : partMadeOn(answer, on);
+    const made = on === undefined ? madeBy(answer) : partMadeOn(answer, on);
 
     this.#clicks = [];
     this.#anchor = undefined;
