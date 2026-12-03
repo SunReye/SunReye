@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import EditorSeveral from "../../../../../../packages/builder/src/editor/EditorSeveral.svelte";
-import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
+import type { Entry, View } from "../../../../../../packages/builder/src/editor/editor.ts";
 
 const part = (id: number, roofColour?: string) =>
   ({
@@ -26,7 +26,7 @@ const ROWS = [
 ] as const;
 
 async function shown(
-  inspected: readonly ReturnType<typeof part>[],
+  inspected: View["inspected"],
 ): Promise<{ entered: Entry[]; selected: number[] }> {
   const entered: Entry[] = [];
   const selected: number[] = [];
@@ -34,6 +34,7 @@ async function shown(
   await render(EditorSeveral, {
     inspected,
     listed: ROWS,
+    types: [{ id: 5, name: "Panel 400" }],
     onenter: (entry: Entry) => {
       entered.push(entry);
     },
@@ -63,4 +64,81 @@ test("each object is a row, named as its level names it, and one tapped is selec
 
   expect(selected).toEqual([13]);
   await expect.element(page.getByRole("button", { name: /^Haus\b/u })).toBeVisible();
+});
+
+const face = (id: number, setback: number) =>
+  ({
+    id,
+    kind: "face",
+    values: { kind: "face", pitch: 30, area: 40, moduleArea: 38, setback },
+  }) as const;
+
+test("two roof faces whose setbacks differ say gemischt, and a setback typed once sets both", async () => {
+  const { entered } = await shown([face(11, 0.3), face(22, 0.5)]);
+  const field = page.getByRole("textbox", { name: "Abstand zum Rand" });
+
+  await expect.element(field).toHaveAttribute("placeholder", "gemischt");
+  await field.fill("0,4");
+  field.element().dispatchEvent(new Event("change", { bubbles: true }));
+
+  expect(entered).toEqual([{ ids: [11, 22], property: "setback", value: 0.4 }]);
+});
+
+const rack = (id: number, orientation: "portrait" | "landscape") =>
+  ({
+    id,
+    kind: "rackField",
+    values: {
+      kind: "rackField",
+      centre: [5, 4],
+      width: 4.6,
+      length: 4.3,
+      turn: 0,
+      moduleType: 5,
+      orientation,
+      backToBack: false,
+      tilt: 15,
+      spacing: 1.5,
+      modules: [],
+      needsNewPlace: false,
+    },
+  }) as const;
+
+test("two rack fields share their tilt, and an orientation chosen once turns both", async () => {
+  const { entered } = await shown([rack(13, "portrait"), rack(22, "landscape")]);
+
+  await expect.element(page.getByText(/Ausrichtung.*gemischt/u)).toBeVisible();
+  await expect
+    .element(page.getByRole("textbox", { name: "Neigung der Module" }))
+    .toHaveValue("15,0");
+  await page.getByRole("radio", { name: "Hochkant" }).click();
+
+  expect(entered).toEqual([{ ids: [13, 22], property: "orientation", value: "portrait" }]);
+});
+
+const car = (id: number, colour?: string) =>
+  ({
+    id,
+    kind: "carPlace",
+    values: {
+      kind: "carPlace",
+      place: {
+        corner: [0, 0],
+        width: 2.5,
+        length: 5,
+        rotation: 0,
+        ...(colour !== undefined && { colour }),
+      },
+      along: [1, 0],
+      car: { at: [0, 0, 0], forward: [0, 1], label: [0, 2.5, 0] },
+    },
+  }) as const;
+
+test("two car places share their car's colour, chosen once for both", async () => {
+  const { entered } = await shown([car(3, "#a3221c"), car(4)]);
+
+  await expect.element(page.getByText(/gemischt/u)).toBeVisible();
+  await page.getByRole("radio", { name: "Blau" }).click();
+
+  expect(entered).toEqual([{ ids: [3, 4], property: "colour", value: "#1f3f73" }]);
 });

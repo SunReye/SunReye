@@ -47,7 +47,14 @@
 </script>
 
 {#if view.inspected.length > 1}
-  <EditorSeveral inspected={view.inspected} listed={view.listed} {onenter} {onselect} {onhover} />
+  <EditorSeveral
+    inspected={view.inspected}
+    listed={view.listed}
+    types={view.types}
+    {onenter}
+    {onselect}
+    {onhover}
+  />
   <EditorWarned warnings={view.warnings} ids={view.selection} />
 {:else}
   <EditorFields

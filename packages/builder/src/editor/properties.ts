@@ -124,11 +124,9 @@ export const CAR_SWATCHES: readonly Swatch[] = [
   { colour: "#1f3f73", name: m.editor_swatch_blue },
 ];
 
-/** A car colour chosen for car place `id`: the clay toggle, the default paint, clears it. */
-export function painted(id: Id, chosen: string): Settable | undefined {
+/** A car colour chosen for car places `ids`: the clay toggle, the default paint, clears it. */
+export function painted(ids: readonly Id[], chosen: string): Settable | undefined {
   if (chosen === "") return undefined;
 
-  return chosen === CLAY
-    ? { ids: [id], property: "colour" }
-    : { ids: [id], property: "colour", value: chosen };
+  return chosen === CLAY ? { ids, property: "colour" } : { ids, property: "colour", value: chosen };
 }

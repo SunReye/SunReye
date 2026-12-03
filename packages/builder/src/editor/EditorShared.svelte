@@ -6,11 +6,14 @@
 <script lang="ts">
   import { Checkbox } from "@sunreye/ui/checkbox";
   import { m } from "../paraglide/messages.js";
-  import type { Entry } from "./editor.ts";
+  import type { Entry, View } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import EditorColours from "./EditorColours.svelte";
   import EditorCovering from "./EditorCovering.svelte";
+  import EditorSharedModules from "./EditorSharedModules.svelte";
+  import EditorSharedNumber from "./EditorSharedNumber.svelte";
   import {
+    CAR_SWATCHES,
     coloured,
     covered,
     FENCE_FINISHES,
@@ -18,13 +21,23 @@
     LIGHTS,
     lit,
     marked,
+    painted,
     ROOF_SWATCHES,
     SURFACE_FINISHES,
     WALL_SWATCHES,
   } from "./properties.ts";
   import type { Same, Shared } from "./shared.ts";
 
-  let { shared, onenter }: { shared: Shared; onenter: (entry: Entry) => void } = $props();
+  let {
+    shared,
+    types,
+    onenter,
+  }: {
+    shared: Shared;
+    /** The document's module types. */
+    types: View["types"];
+    onenter: (entry: Entry) => void;
+  } = $props();
 
   const { ids } = $derived(shared);
 
@@ -82,6 +95,28 @@
     }}
   />
   {@render mark("pitchConfirmed", m.editor_property_pitch_confirmed(), shared.pitchConfirmed)}
+  <EditorSharedNumber
+    label={m.editor_setback()}
+    same={shared.setback}
+    digits={2}
+    unit="m"
+    ontype={(value) => {
+      onenter({ ids, property: "setback", value });
+    }}
+  />
+{:else if shared.kind === "module" || shared.kind === "moduleField" || shared.kind === "rackField"}
+  <EditorSharedModules {shared} {types} {onenter} />
+{:else if shared.kind === "carPlace"}
+  <EditorColours
+    title={m.editor_property_car_colour()}
+    swatches={CAR_SWATCHES}
+    plain={m.editor_swatch_default()}
+    current={shared.colour.value}
+    mixed={shared.colour.mixed}
+    onchoose={(chosen) => {
+      send(painted(ids, chosen));
+    }}
+  />
 {:else if shared.kind === "opening"}
   <EditorChoice
     title={m.editor_property_light()}
