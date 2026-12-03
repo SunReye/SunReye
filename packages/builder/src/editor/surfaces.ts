@@ -5,7 +5,7 @@
 import type { Answer, Datasheet, MicroInverterType, OptimizerType, Refused } from "@sunreye/scene";
 import type { Entry } from "./entries.ts";
 import { edits, type Mode } from "./filter.ts";
-import { LEVELS, ownerOfAction, type Drilled, type Level, type Levels } from "./levels.ts";
+import { isKept, LEVELS, ownerOfAction, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
@@ -184,7 +184,7 @@ export class Surfaces {
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
-    else {
+    else if (!isKept(LEVELS[surfaced], this.#level, this.#reach)) {
       // A level chosen by hand: nothing stays selected, and the camera stays (ADR 31).
       this.#reach.picks.take([]);
 

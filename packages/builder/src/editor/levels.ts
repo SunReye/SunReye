@@ -31,3 +31,17 @@ export function ownerOfAction(action: string): Level | undefined {
 
   return isGrounding(action) ? "surroundings" : undefined;
 }
+
+/** Whether `level`, chosen by hand, is the one in force: level `kept`, with its filter in force.
+ * Chosen again it changes nothing, whichever control chose it. */
+export const isKept = (
+  level: Level,
+  kept: Level | undefined,
+  {
+    levels,
+    picks,
+  }: {
+    readonly levels?: Levels | undefined;
+    readonly picks: { readonly filter: { readonly name: string } };
+  },
+): boolean => level === kept && levels?.[level] === picks.filter.name;
