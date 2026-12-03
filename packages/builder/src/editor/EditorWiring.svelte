@@ -9,6 +9,7 @@
   import X from "@lucide/svelte/icons/x";
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
+  import EditorChipBar from "./EditorChipBar.svelte";
   import type { Action, View } from "./editor.ts";
   import { wireInto } from "./wire-actions.ts";
 
@@ -48,18 +49,13 @@
 </script>
 
 {#if count > 0}
-  <div
-    role="toolbar"
-    aria-label={m.editor_wire()}
-    class="canvas-chip no-scrollbar flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-md px-2 text-sm whitespace-nowrap ring-1 ring-border/60 elevation-1"
-  >
+  {#snippet bar()}
     <span role="status" class="shrink-0 px-1 tabular-nums">
       {selected}
     </span>
     {#each ordered as row (row.id)}
       <Button
         variant={row.id === primary ? "default" : "ghost"}
-        size="sm"
         class="shrink-0 gap-2"
         onclick={() => {
           onact(wireInto(row.id));
@@ -71,7 +67,6 @@
     {/each}
     <Button
       variant={primary === "new" ? "default" : "ghost"}
-      size="sm"
       class="shrink-0"
       onclick={() => {
         onact("wire.new");
@@ -81,7 +76,6 @@
     </Button>
     <Button
       variant="ghost"
-      size="sm"
       class="shrink-0"
       onclick={() => {
         onact("wire.unwire");
@@ -91,7 +85,7 @@
     </Button>
     <Button
       variant="ghost"
-      size="icon-sm"
+      size="icon"
       class="shrink-0"
       aria-label={m.editor_wire_drop()}
       title={m.editor_wire_drop()}
@@ -101,5 +95,6 @@
     >
       <X />
     </Button>
-  </div>
+  {/snippet}
+  <EditorChipBar label={m.editor_wire()} role="toolbar" scrolls groups={[bar]} />
 {/if}

@@ -6,25 +6,23 @@
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
+  import EditorChipBar from "./EditorChipBar.svelte";
   import type { NextStep } from "./next-step.ts";
 
   let { next, onnext }: { next: NextStep; onnext: (action: NextStep["action"]) => void } = $props();
 </script>
 
-<div
-  role="toolbar"
-  aria-label={m.editor_next_step()}
-  class="canvas-chip flex h-11 max-w-full items-center gap-2 rounded-md px-2 text-sm whitespace-nowrap ring-1 ring-border/60 elevation-1"
->
+{#snippet step()}
   {#if "modules" in next}
     <span class="px-1 tabular-nums">{m.editor_wire_unwired({ count: next.modules })}</span>
   {/if}
   <Button
-    size="sm"
     onclick={() => {
       onnext(next.action);
     }}
   >
     {"modules" in next ? m.editor_wire_auto() : m.editor_menu_fill_face()}
   </Button>
-</div>
+{/snippet}
+
+<EditorChipBar label={m.editor_next_step()} role="toolbar" groups={[step]} />

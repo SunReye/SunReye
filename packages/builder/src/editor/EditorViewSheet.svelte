@@ -9,6 +9,7 @@
   import type { View } from "./editor.ts";
   import type { ComponentProps } from "svelte";
   import EditorTime from "./EditorTime.svelte";
+  import EditorTimeSource from "./EditorTimeSource.svelte";
   import EditorViewCameras from "./EditorViewCameras.svelte";
   import EditorWeatherLayers from "./EditorWeatherLayers.svelte";
   import type { TimeAsked } from "./time.ts";
@@ -43,6 +44,7 @@
       <p class="px-1 text-sm text-muted-foreground">{m.editor_sun_missing()}</p>
     {:else}
       <EditorTime time={view.time} {ontime} />
+      <EditorTimeSource time={view.time} />
     {/if}
   </section>
   <section class="flex flex-col gap-1.5">

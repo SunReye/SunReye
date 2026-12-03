@@ -31,10 +31,8 @@
     data-trial={!weather.stored}
     class={buttonVariants({
       variant: "ghost",
-      class: [
-        "relative canvas-chip size-11 ring-1 ring-border/60 elevation-1",
-        open && "bg-accent",
-      ],
+      size: "icon",
+      class: ["relative", open && "bg-accent"],
     })}
   >
     <EditorWeatherIcon layers={weather.layers} />
