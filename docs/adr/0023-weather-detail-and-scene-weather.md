@@ -53,6 +53,7 @@ One Open-Meteo request asks for `minutely_15` and `hourly` together. Sunshine is
 - *Gespeichert* is a switch above them, on by default. While on, the layers show the stored weather of the instant and take no change; changing one turns it off.
 - *No strengths.* Each layer has one fixed strength: no slider (ADR 21).
 - *The button* shows an icon of the combination, and a dot while a trial weather stands in for the stored one.
+- *As built (#1022).* The host lends the stored weather as a reader over a span (`Opening.weather`); the builder reads each plant day once, from an hour before its midnight so the ground is still wet then, and takes the time slider's instant in it. A trial is a whole instant's weather made from the layers and drawn by the same mapping as the stored one: the sky sets the cloud alone, so rain or snow under Klar keeps the sun's light. Without the plant's place there is no instant: the stored weather is clear and dry, and a trial still stands in. "While nothing is picked" means while the selection is empty. Lying snow whitens the studio floor; the editor's roofs are white clay already. What falls and the glass move in the weather loop, which the editor draws in only while they move.
 
 **Off switch.** A per-browser *Wettereffekte* switch under Settings › Display, on by default, removes particles, glass, fog, wet ground and lying snow. The weather light stays: it is how the scene is lit. Reduced motion and the low-power switch still force the still tier. The 2D flow draws no weather.
 
