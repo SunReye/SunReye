@@ -173,3 +173,21 @@ test("in Select + offers each device and kind without an object; the list names 
 
   expect(editor.view.inspected).toMatchObject([{ id: 13, kind: "battery" }]);
 });
+
+test("in Select an inverter's page names its wall and its place along it, none for any other object", () => {
+  const { editor } = bench(hung(), { plant: PLANT });
+
+  expect(editor.view.stand).toBeUndefined();
+
+  editor.act("level.equipment");
+  clickAt(editor, ON_INVERTER);
+
+  expect(editor.view.stand).toEqual({
+    wall: { edge: HOUSE.south, direction: "south", length: 10 },
+    offset: 5,
+  });
+
+  editor.select(GRID_ROW.id);
+
+  expect(editor.view.stand).toBeUndefined();
+});

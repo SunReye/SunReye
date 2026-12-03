@@ -3,6 +3,7 @@
 // the strings one selected module may join.
 import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
+import { standOf, type Stand } from "./facts.ts";
 import type { Level } from "./levels.ts";
 import type { DevicesShown, Row, Wiring } from "./listing.ts";
 import type { Measured } from "./measures.ts";
@@ -51,6 +52,8 @@ export interface Shell extends Saving {
   readonly fill?: NonNullable<Offers["fill"]>;
   /** The one module selected: its string and those it may join. */
   readonly restring?: Restring;
+  /** The one equipment object on a wall selected: its wall and its place along it. */
+  readonly stand?: Stand;
   /** The one module field selected: what it lies on, a roof face or a railing side. */
   readonly lies?: FaceCount;
   /** What new modules are laid by: a face's without a field, and Fill face's rules. */
@@ -202,10 +205,12 @@ export function presentOf(
 ): Partial<Shell> {
   const kept = keptOf(engine, inspected);
   const restring = restringOf(engine, inspected, elements);
+  const stand = standOf(engine, inspected);
 
   return {
     ...(fill !== undefined && { fill }),
     ...(restring !== undefined && { restring }),
+    ...(stand !== undefined && { stand }),
     ...placesOf(engine, elements, unkept, inspected),
     ...(measured !== undefined && { measured }),
     ...(kept !== undefined && { keptFree: kept }),

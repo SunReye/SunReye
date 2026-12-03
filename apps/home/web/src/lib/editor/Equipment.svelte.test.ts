@@ -142,6 +142,9 @@ test("an inverter's page shows its device, offers no other, and is removed by it
   await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
   await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
   await expect.element(one.getByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+  // Its wall and its place along it are said, read only.
+  await expect.element(page.getByText("Südwand · 10,00 m")).toBeVisible();
+  await expect.element(page.getByText("5,00 m")).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Mehr" }));
   await userEvent.click(page.getByRole("menuitem", { name: /^Löschen/u }));
 

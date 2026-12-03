@@ -50,7 +50,7 @@
 <EditorStands {view} {onact} {ondrill} {onhover} />
 {#if equipment !== undefined}
   {#if device !== undefined}
-    <EditorEquipmentPage {device} plant={view.plant} />
+    <EditorEquipmentPage {device} plant={view.plant} stand={view.stand} />
   {/if}
 {:else if one?.kind === "optimizer" || one?.kind === "microInverter"}
   <EditorDevice {one} devices={view.devices.one} {onenter} />

@@ -542,6 +542,8 @@
   "editor_kind_meter": "Meter",
   "editor_kind_grid": "Grid connection",
   "editor_kind_wallbox": "Wallbox",
+  "editor_device_wall": "Wall",
+  "editor_device_along": "From the left",
   "editor_equipment_device": "Device",
   "editor_equipment_device_gone": "Device gone.",
   "editor_equipment_remove": "Remove",

@@ -1,7 +1,7 @@
 // The one fact a list row carries in place of a chevron (ADR 31 *Lists*, #1025), and where an
 // opening stands on its building: which wall, how far along it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Id, Reading } from "@sunreye/scene";
+import type { Derived, Engine, Id, Reading } from "@sunreye/scene";
 
 /** A size in metres, or how many. */
 export type Fact = { readonly size: readonly [number, number] } | { readonly count: number };
@@ -61,4 +61,33 @@ export function sharedPitch(pitches: readonly number[]): number | "mixed" | unde
   if (first === undefined) return undefined;
 
   return rest.every((each) => Math.abs(each - first) <= SAME) ? first : "mixed";
+}
+
+/** Where an equipment object hangs: its wall, and how far along it. */
+export interface Stand {
+  readonly wall: Wall;
+  readonly offset: number;
+}
+
+/** Where the one equipment object `inspected` hangs, from its wall's reading; none for anything
+ * else, or where its wall is gone. */
+export function standOf(
+  engine: Pick<Engine, "read">,
+  inspected: readonly { readonly values?: Derived }[],
+): Stand | undefined {
+  const [one, ...more] = inspected;
+  const values = one?.values;
+
+  if (values?.kind !== "equipment" || more.length > 0 || values.along === undefined)
+    return undefined;
+
+  const reading = engine.read([values.edge]);
+  const edge = "refused" in reading ? undefined : reading.derived.get(values.edge);
+
+  return edge?.kind === "edge"
+    ? {
+        wall: { edge: values.edge, direction: facing(values.along), length: edge.length },
+        offset: values.offset,
+      }
+    : undefined;
 }
