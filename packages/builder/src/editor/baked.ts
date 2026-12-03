@@ -50,6 +50,7 @@ interface Shown {
 export class ShownBake {
   readonly #on: ReturnType<Renderer["baking"]>;
   #shown: Shown | undefined;
+  #stopped = false;
 
   constructor(renderer: Renderer) {
     this.#on = renderer.baking();
@@ -61,12 +62,13 @@ export class ShownBake {
   async show(png: ArrayBuffer): Promise<boolean> {
     const stored = await decoded(png);
 
-    if (stored === undefined) return false;
+    if (stored === undefined || this.#stopped) return false;
 
     const meshes = covered(this.#on.model);
     const laid = atlas(meshes);
 
-    if ((await fingerprint(laid)) !== stored.fingerprint) {
+    // A view stopped while the bake was read draws nothing more.
+    if (this.#stopped || (await fingerprint(laid)) !== stored.fingerprint) {
       for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
 
       return false;
@@ -94,6 +96,12 @@ export class ShownBake {
     this.#on.shown(true);
 
     return true;
+  }
+
+  /** Takes the bake away for good: one still being read is not drawn. */
+  stop(): void {
+    this.#stopped = true;
+    this.drop();
   }
 
   /** Takes the bake away, the surfaces left without it. */

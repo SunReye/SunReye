@@ -100,11 +100,10 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
     return "failed";
   }
 
-  let stopped = false;
   const bake = new ShownBake(renderer);
 
   // A bake that cannot be read leaves live occlusion: nothing to tell.
-  baked(bake, engine, stored.bake, () => !stopped).catch(() => null);
+  if (stored.bake !== undefined) shownBake(bake, engine, stored.bake).catch(() => null);
 
   // No menu opens here, so a finger held is never a long press: a slow drag still turns the camera.
   const stops = [shown(editor, renderer, canvas, NO_ZONES), flown(editor, false)];
@@ -122,8 +121,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
       unwatch = locked ? undefined : watchPointers(canvas, editor, "main", () => {});
     },
     stop: () => {
-      stopped = true;
-      bake.drop();
+      bake.stop();
       unwatch?.();
 
       for (const stop of stops) stop();
@@ -131,18 +129,17 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   };
 }
 
-/** Draws the bake `read` has for the scene `engine` holds while the view is `live`; where it has
- * none, or one of another atlas, or bytes that are no bake, live occlusion draws as before. */
-async function baked(
+/** Draws the bake `reader` has for the scene `engine` holds; where it has none, or one of another
+ * atlas, or bytes that are no bake, live occlusion draws as before. */
+export async function shownBake(
   bake: ShownBake,
   engine: Readonly<Engine>,
-  reader: BakeReader | undefined,
-  live: () => boolean,
+  reader: BakeReader,
 ): Promise<void> {
   const key = engine.bakeKey();
-  const png = reader === undefined || key instanceof Object ? undefined : await reader(key);
+  const png = key instanceof Object ? undefined : await reader(key);
 
-  if (png !== undefined && live()) await bake.show(png);
+  if (png !== undefined) await bake.show(png);
 }
 
 const HIDDEN: Flowing = { colour: "", way: "hidden", width: 0, opacity: 0, dur: 1 };

@@ -109,3 +109,22 @@ test("a bake taken away gives live occlusion back", async () => {
 
   for (const material of materials(renderer)) expect(material).toHaveProperty("aoMap", null);
 });
+
+test("a bake still being read when the view stops is never drawn", async () => {
+  const renderer = shown();
+  const bake = new ShownBake(renderer);
+  const png = await stored(renderer);
+
+  quality.choice = "medium";
+
+  const showing = bake.show(png);
+
+  bake.stop();
+
+  expect(await showing).toBe(false);
+  flushSync();
+
+  expect(occluded(renderer)).toBe(true);
+
+  for (const material of materials(renderer)) expect(material).toHaveProperty("aoMap", null);
+});
