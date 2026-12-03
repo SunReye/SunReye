@@ -14,6 +14,7 @@ import type { Field } from "./fields.ts";
 import type { Known } from "./known.ts";
 import type { Measuring } from "./measures.ts";
 import { groundSizing, isGroundSizing } from "./obstacle-handles.ts";
+import type { RoofChange } from "./roof-change.ts";
 
 export type Entry =
   | { readonly day: string }
@@ -37,6 +38,10 @@ export type Entry =
    * (ADR 34). */
   | { readonly attach: readonly Id[]; readonly type: Id }
   | { readonly detach: Id }
+  /** A roof chosen or the ridge turned, and the answer to the warning that modules would go
+   * (ADR 35 *The roof chooser*). */
+  | { readonly roofChange: RoofChange }
+  | { readonly roofAnswer: "go" | "stay" }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
@@ -53,6 +58,14 @@ type Numbered = Extract<Entry, { readonly field: unknown }>;
 /** An entry of the editor's own, which no operation sets. */
 type Own = { readonly day: string } | { readonly laying: unknown };
 
+/** The entries an operation answers: all but the day and the laying, which are the editor's own. */
+export type Settable = Exclude<Entry, Own>;
+
+export { RoofChanging, type Asked } from "./roof-change.ts";
+
+/** An entry that changes a building's roof: `RoofChanging` takes it before any operation is made. */
+type Changes = { readonly roofChange: unknown } | { readonly roofAnswer: unknown };
+
 /** An entry that wires modules or micro-inverters, adds or deletes an AC circuit, or attaches a
  * device to modules. */
 type Wired =
@@ -64,7 +77,7 @@ type Wired =
   | { readonly detach: unknown };
 
 /** The operation of an entry that adds or deletes a type or a string. */
-function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
+function listedOf(entry: Exclude<Entry, Numbered | Own | Changes>): Operation {
   if ("property" in entry) return { op: "set", ...entry };
 
   if ("moduleType" in entry)
@@ -103,7 +116,7 @@ function wiredOf(entry: Extract<Entry, Wired>): Operation {
 /** The operation that sets an element's number or property: a part's eave height and an
  * opening's sizes are Resize's handles, a property `set`. */
 export function settingOf(
-  entry: Exclude<Entry, { readonly day: string } | { readonly laying: unknown }>,
+  entry: Exclude<Entry, Own | Changes>,
   measure: Measuring["operationOf"],
   known: Pick<Known, "buildingOf">,
 ): Operation | undefined {

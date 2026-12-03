@@ -5,7 +5,7 @@
 // clicks. Each click snaps as the other drawing tools' do (ADR 31 *Snapping*), unless Alt is held:
 // the wall's end from its start, the depth from the wall's end, square to the wall. The value box
 // shows each step's length and takes typed ones; Esc takes back one click at a time.
-import type { Operation } from "@sunreye/scene";
+import type { Id, Operation } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { GROUND, penned } from "./pen.ts";
 import { madeBy } from "./ready.ts";
@@ -143,6 +143,8 @@ class Drawing implements ChosenMode {
   #anchor: Pixel | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
+  /** The building just stood, until the next click (ADR 35 *The roof chooser*). */
+  #fresh: Id | undefined;
   #shown: Shown = { waits: "corner" };
 
   get shown(): Shown {
@@ -155,7 +157,10 @@ class Drawing implements ChosenMode {
 
       this.#pointed = at && { at, pixel: input.pixel };
     } else if (input.phase === "down") {
-      if (input.button === 0) this.#held = input.id;
+      if (input.button === 0) {
+        this.#held = input.id;
+        this.#fresh = undefined;
+      }
     } else if (this.#held === input.id) {
       this.#released(input, desk);
     }
@@ -250,9 +255,12 @@ class Drawing implements ChosenMode {
 
     if (answer === undefined) return;
 
+    const made = madeBy(answer).filter(({ kind }) => desk.filter.pickable.includes(kind));
+
     this.#clicks = [];
     this.#anchor = undefined;
-    desk.take(madeBy(answer).filter(({ kind }) => desk.filter.pickable.includes(kind)));
+    this.#fresh = made[0]?.id;
+    desk.take(made);
   }
 
   /** The ground at `ray`, snapped unless Alt is held: from the wall's start, then from its end
@@ -278,6 +286,7 @@ class Drawing implements ChosenMode {
     const snap = this.#pointed?.at.name;
 
     this.#shown = {
+      ...(this.#fresh !== undefined && { fresh: this.#fresh }),
       waits: WAITS[this.#clicks.length] ?? "corner",
       ...(outline && { rectangle: { corners: outline } }),
       ...(anchor && fields.length > 0 && { values: { at: anchor, fields } }),

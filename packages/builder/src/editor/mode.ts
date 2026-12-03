@@ -44,6 +44,9 @@ export interface Shown {
   /** Gebäude zeichnen's outline on the ground, each corner x and z: the wall to the pointer, then
    * the rectangle to the depth under it. */
   readonly rectangle?: { readonly corners: readonly (readonly [number, number])[] };
+  /** The building Gebäude zeichnen just stood, until the next click: its roof chooser is a chip
+   * beside it (ADR 35 *The roof chooser*). */
+  readonly fresh?: Id;
   /** What a drawing tool's next click sets, said in the status line (ADR 31). */
   readonly waits?: Waits;
   /** Select's box while a Shift-drag draws it. */
