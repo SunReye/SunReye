@@ -86,4 +86,4 @@
   {/if}
   <EditorUnwired {wiring} {onact} />
 </section>
-<EditorCircuits {wiring} {onact} {onenter} {onselect} />
+<EditorCircuits {wiring} {onact} {onenter} {onselect} {onhover} />

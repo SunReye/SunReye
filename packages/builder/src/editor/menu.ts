@@ -148,6 +148,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "optimizer",
     "microInverter",
     "string",
+    "acCircuit",
     ...DEVICE_KINDS,
     ...GROUND,
   ],

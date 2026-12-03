@@ -5,7 +5,7 @@
 // are `strings.test.ts` and `wire-steps.test.ts`.
 import "../../app.css";
 import { expect, onTestFinished, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import EditorStrings from "../../../../../../packages/builder/src/editor/EditorStrings.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
@@ -170,7 +170,7 @@ const GARAGE = {
   values: { kind: "acCircuit", name: "Garage", microInverters: [24, 22] },
 } as const;
 
-test("the AC circuits list beside the strings with colour and count, one picked is renamed and deleted, and the micro-inverters on none are selected", async () => {
+test("the AC circuits list beside the strings with colour and count, a row selects its circuit and nothing unfolds, and the micro-inverters on none are selected", async () => {
   const { entered, selected, acted, shown } = rendered({
     ...WIRING,
     circuits: [GARAGE],
@@ -180,20 +180,19 @@ test("the AC circuits list beside the strings with colour and count, one picked 
 
   await shown;
   await expect.element(page.getByRole("heading", { name: "AC-Kreise" })).toBeVisible();
-  await page.getByRole("button", { name: "Garage 2 Mikrowechselrichter" }).click();
-  await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Carport");
-  await userEvent.keyboard("{Tab}");
-  await page.getByRole("button", { name: "Garage löschen" }).click();
+  await page.getByRole("button", { name: /^Garage\b.*2 Mikrowechselrichter/u }).click();
+
+  // Its name and deletion are its page's and its menu's, not the list's.
+  await expect.element(page.getByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Garage löschen" }))
+    .not.toBeInTheDocument();
   await page.getByRole("button", { name: "1 Mikrowechselrichter ohne AC-Kreis" }).click();
   await page.getByRole("button", { name: "AC-Kreis hinzufügen" }).click();
 
   expect(selected).toEqual([25]);
   expect(acted).toEqual(["wire.unwiredMicroInverters"]);
-  expect(entered).toEqual([
-    { ids: [25], property: "name", value: "Carport" },
-    { deleteAcCircuit: 25 },
-    { addAcCircuit: "AC 2" },
-  ]);
+  expect(entered).toEqual([{ addAcCircuit: "AC 2" }]);
 });
 
 test("a plant without micro-inverters shows no AC circuits", async () => {

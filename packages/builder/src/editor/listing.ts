@@ -119,6 +119,7 @@ const LISTED = new Set<string>([
   "fence",
   "moduleField",
   "string",
+  "acCircuit",
   ...EQUIPMENT_KINDS,
 ]);
 

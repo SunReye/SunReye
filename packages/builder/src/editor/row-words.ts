@@ -127,7 +127,8 @@ export function objectTitle(inspected: readonly Inspected[], listed: readonly Ro
 
   if (row !== undefined) return rowWords(row);
 
-  return objectWords(one);
+  // A circuit's page is headed by its name, as a string's; its label says its kind.
+  return one.values?.kind === "acCircuit" ? one.values.name : objectWords(one);
 }
 
 /** What an object of `kind` with `values` is called where no row names it: in the inspector's

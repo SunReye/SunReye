@@ -117,7 +117,8 @@ export class Pointing {
 
     const wiring = stringing.pick(id);
 
-    // A string picked is selected too: its page opens and its modules light (#1027).
+    // A string or AC circuit picked is selected too: its page opens and what it holds lights
+    // (#1027).
     if (!wiring || stringing.picked === id) surfaces.listing.select(id);
 
     if (wiring) wire();

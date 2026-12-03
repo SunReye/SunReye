@@ -74,14 +74,23 @@ export interface Picking {
 export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 
 /** What `reading` of `ids` outlines, in order: its meshes, and the modules `ids` name or whose
- * field they name, which have none of their own and are outlined round their panels. A module's
- * reading carries its field's other modules (#966). */
+ * field, string or AC circuit they name, which have none of their own and are outlined round their
+ * panels. A module's reading carries its field's other modules (#966). */
 export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): readonly Id[] {
   if (reading === undefined) return [];
 
-  const modules = [...reading.derived].flatMap(([id, value]) =>
+  const values = [...reading.derived];
+
+  const named = new Set([
+    ...ids,
+    ...values.flatMap(([id, value]) =>
+      value.kind === "acCircuit" && ids.includes(id) ? value.microInverters : [],
+    ),
+  ]);
+
+  const modules = values.flatMap(([id, value]) =>
     value.kind === "module" &&
-    (ids.includes(id) || ids.includes(value.field) || ids.includes(value.string ?? -1))
+    [id, value.field, value.string, value.microInverter].some((one) => named.has(one ?? -1))
       ? [id]
       : [],
   );
