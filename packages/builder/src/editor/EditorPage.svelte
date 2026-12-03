@@ -13,7 +13,7 @@
   import EditorInspected from "./EditorInspected.svelte";
   import EditorStart from "./EditorStart.svelte";
   import type { Kinded } from "./page-head.ts";
-  import { rowsOfKind, type Count } from "./row-groups.ts";
+  import { rowsOfKind, type Count, type Marked } from "./row-groups.ts";
 
   let {
     view,
@@ -36,7 +36,7 @@
     /** A sheet peeks: its body cannot be reached. */
     peeking?: boolean;
     /** The objects whose rows are marked in a list: the selection's, or what Back came from. */
-    marked: readonly Id[];
+    marked: Marked;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     onselect: (id: Id) => void;
@@ -58,7 +58,7 @@
   {#if kinded !== undefined}
     <EditorKindList
       rows={rowsOfKind(view.listed, kinded.building, kinded.name)}
-      selection={marked}
+      {marked}
       {onselect}
       {onhover}
     />

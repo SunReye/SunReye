@@ -3,23 +3,24 @@
   in a bar of its own or in the sun's popover, the plant's day in a calendar and the time on a
   slider by the quarter hour, on one line of 36 px controls; Tag and Jahr play it, and the one
   playing stops. What it asks goes to the controller, which stops any play on
-  any other input.
+  any other input. `stacked`, the phone's view drawer: the plays go under the line, each with its
+  word, as there is no room for them beside it.
 -->
 <script lang="ts">
-  import Play from "@lucide/svelte/icons/play";
-  import Square from "@lucide/svelte/icons/square";
-  import { Button } from "@sunreye/ui/button";
   import { Slider } from "@sunreye/ui/slider";
   import DateField from "../components/date-field.svelte";
   import { m } from "../paraglide/messages.js";
+  import EditorTimePlay from "./EditorTimePlay.svelte";
   import type { TimeAsked, TimeShown } from "./time.ts";
   import { clockOf } from "./zoned.ts";
 
   let {
     time,
+    stacked = false,
     ontime,
   }: {
     time: TimeShown;
+    stacked?: boolean;
     ontime: (asked: TimeAsked) => void;
   } = $props();
 
@@ -39,7 +40,11 @@
   ] as const;
 </script>
 
-<div class="flex max-w-full min-w-0 items-center gap-0.5" role="group" aria-label={m.editor_time()}>
+<div
+  class={["flex max-w-full min-w-0 items-center gap-0.5", stacked && "flex-wrap gap-y-1.5"]}
+  role="group"
+  aria-label={m.editor_time()}
+>
   <DateField
     variant="compact"
     canvas
@@ -65,17 +70,9 @@
     }}
   />
   <span class="w-11 shrink-0 text-sm tabular-nums">{clock}</span>
-  {#each PLAYS as [kind, text, play] (kind)}
-    <Button
-      variant="ghost"
-      class="shrink-0"
-      aria-label={time.playing === kind ? m.editor_time_stop() : play()}
-      onclick={() => {
-        ontime(time.playing === kind ? { stop: true } : { play: kind });
-      }}
-    >
-      {#if time.playing === kind}<Square />{:else}<Play />{/if}
-      <span class="max-sm:sr-only">{text()}</span>
-    </Button>
-  {/each}
+  <div class={stacked ? "flex basis-full gap-1.5" : "contents"}>
+    {#each PLAYS as [kind, text, play] (kind)}
+      <EditorTimePlay {kind} word={text()} read={play()} {time} worded={stacked} {ontime} />
+    {/each}
+  </div>
 </div>

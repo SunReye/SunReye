@@ -7,7 +7,7 @@
 import type { Answer, Engine, Id } from "@sunreye/scene";
 import type { Picked } from "./filter.ts";
 import { groundKindOf } from "./ground-handles.ts";
-import { isRoofKind, ROOF_KINDS } from "./roof-kinds.ts";
+import { isRoofKind, pickedAs, ROOF_KINDS, type RoofKind } from "./roof-kinds.ts";
 
 type Corners = readonly (readonly [number, number])[];
 
@@ -56,7 +56,8 @@ function partsOf(
 }
 
 /** Whether `kind` is a roof item's that a Duplicate copies: existing PV is not copied. */
-const copied = (kind: string | undefined): boolean => isRoofKind(kind) && ROOF_KINDS[kind].copies;
+const copied = (kind: string | undefined): kind is RoofKind =>
+  isRoofKind(kind) && ROOF_KINDS[kind].copies;
 
 /** The roof items among what a Duplicate created, where `picked` roof items were copied: a copied
  * house's own are none of them. A window is picked as its own kind. */
@@ -68,7 +69,7 @@ function roofItemsOf(picked: number, created: readonly Id[], changed: Answer["ch
 
     if (!copied(kind)) return [];
 
-    return [{ id, kind: kind === "roofWindow" ? "roofWindow" : "roofItem" }];
+    return [{ id, kind: pickedAs(kind) }];
   });
 }
 

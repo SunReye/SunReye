@@ -8,6 +8,7 @@
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
   import type { Action, Entry, View } from "./editor.ts";
+  import type { Marked } from "./row-groups.ts";
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
   import EditorCircuits from "./EditorCircuits.svelte";
@@ -18,7 +19,7 @@
   let {
     wiring,
     warnings = [],
-    marked = [],
+    marked,
     onact,
     onenter,
     onselect,
@@ -28,7 +29,7 @@
     /** The last step's warnings: a string's stand under its row. */
     warnings?: View["warnings"];
     /** What Back came from: its row stays marked beside the string picked. */
-    marked?: readonly StringRow["id"][];
+    marked: Marked;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A string's row clicked: it is selected and its page opens. */

@@ -52,3 +52,25 @@ test("with no image lent there is no opacity slider", async () => {
 
   expect(opacity().query()).toBeNull();
 });
+
+test("in the view bar the slider is compact: its value stands beside it and a tooltip names it", async () => {
+  await opened({ aerial: AERIAL, document: house() });
+  await userEvent.click(toggle());
+
+  const bar = page.getByRole("group", { name: "Ansicht" });
+
+  await expect.element(bar.getByText("100 %", { exact: true })).toBeVisible();
+  // No label stands in the bar: the tooltip says it.
+  expect(bar.getByText("Deckkraft", { exact: true }).query()).toBeNull();
+
+  await userEvent.hover(opacity());
+
+  await expect
+    .poll(() => document.querySelector('[data-slot="tooltip-content"]')?.textContent?.trim())
+    .toBe("Deckkraft");
+
+  await opacity().click();
+  await userEvent.keyboard("{Home}");
+
+  await expect.element(bar.getByText("20 %", { exact: true })).toBeVisible();
+});

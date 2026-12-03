@@ -7,7 +7,7 @@ import { footprintOf } from "./measures.ts";
 import type { Kind } from "./filter.ts";
 import type { Row, RowName, Under } from "./listing.ts";
 import { counter } from "./plain-rows.ts";
-import { isRoofKind } from "./roof-kinds.ts";
+import { isRoofKind, pickedAs } from "./roof-kinds.ts";
 
 export type { Fact, Wall } from "./facts.ts";
 
@@ -17,10 +17,10 @@ export const PICKED = {
   face: "face",
   opening: "opening",
   balcony: "balcony",
-  roofChimney: "roofItem",
-  roofWindow: "roofWindow",
-  existingPv: "existingPv",
-  rackField: "rackField",
+  roofChimney: pickedAs("roofChimney"),
+  roofWindow: pickedAs("roofWindow"),
+  existingPv: pickedAs("existingPv"),
+  rackField: pickedAs("rackField"),
   moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 

@@ -107,21 +107,21 @@
     seen.set(key, current);
   });
 
-  /** What Back last left: its rows stay marked in the list (ADR 35 *The inspector*) until another
-   * selection or level. A mark, not a selection: nothing is outlined or edited by it. */
-  let came = $state.raw<{ readonly ids: readonly Id[]; readonly level: View["level"] }>();
+  const NONE: readonly Id[] = [];
 
-  $effect.pre(() => {
-    if (came === undefined) return;
+  const level = $derived(view.level);
 
-    const other = view.selection.length > 0 && view.selection.join() !== came.ids.join();
+  /** What Back last left, on the level in force (ADR 35 *The inspector*): its rows stay marked in
+   * the list until another selection or level. A mark, not a selection: nothing is outlined or
+   * edited by it. A derived over the level, so that entering another level empties it; Back sets it. */
+  let came = $derived({ level, ids: NONE });
 
-    if (other || view.level !== came.level) came = undefined;
-  });
-
-  /** The rows marked: the selection's, else what Back came from. */
+  /** The rows marked: the selection's, else what Back came from. Another object selected hides
+   * the mark, and a row clicked lets it go for good. */
   const marked = $derived(
-    view.selection.length === 0 && came !== undefined ? came.ids : view.selection,
+    view.selection.length === 0 || view.selection.join() === came.ids.join()
+      ? came.ids
+      : view.selection,
   );
 
   function back(): void {
@@ -131,8 +131,13 @@
       return;
     }
 
-    came = { ids: view.selection, level: view.level };
+    came = { level, ids: view.selection };
     onact("back");
+  }
+
+  function select(id: Id): void {
+    came = { level, ids: NONE };
+    onselect(id);
   }
 
   function drill({ building, name }: Count): void {
@@ -167,7 +172,7 @@
         peeking={sheeted && !open}
         {onact}
         {onenter}
-        {onselect}
+        onselect={select}
         {onhover}
         ondrill={drill}
       />

@@ -13,11 +13,12 @@
   import EditorChecks from "./EditorChecks.svelte";
   import EditorListRow from "./EditorListRow.svelte";
   import type { Action, Entry } from "./editor.ts";
+  import type { Marked } from "./row-groups.ts";
   import type { Wiring } from "./strings.ts";
 
   let {
     wiring,
-    marked = [],
+    marked,
     onact,
     onenter,
     onselect,
@@ -25,7 +26,7 @@
   }: {
     wiring: Wiring;
     /** What Back came from: its row stays marked beside the circuit picked. */
-    marked?: readonly Id[];
+    marked: Marked;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A circuit's row clicked: it is picked, or let go. */

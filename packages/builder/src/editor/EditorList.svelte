@@ -11,14 +11,14 @@
   import EditorListLine from "./EditorListLine.svelte";
   import EditorCountRow from "./EditorCountRow.svelte";
   import type { Row } from "./listing.ts";
-  import { entriesOf, type Count, type Entry } from "./row-groups.ts";
+  import { entriesOf, rowsOfKind, type Count, type Entry, type Marked } from "./row-groups.ts";
   import { rowWords } from "./row-words.ts";
 
   let {
     rows,
     warnings,
     counted = false,
-    selection,
+    marked,
     onselect,
     onremove,
     onhover,
@@ -29,8 +29,8 @@
     warnings: View["warnings"];
     /** What stands on a building is listed by kind and count (the Buildings level). */
     counted?: boolean;
-    /** The objects selected: their rows are marked. */
-    selection: readonly Id[];
+    /** The objects whose rows are marked. */
+    marked: Marked;
     onselect: (id: Id) => void;
     /** An object whose device is gone is removed from its row. */
     onremove: (id: Id) => void;
@@ -49,20 +49,29 @@
       ? `${entry.row.kind}:${entry.row.id}`
       : `${entry.counted.name}:${entry.counted.building}`;
 
-  const marked = ({ id, part }: Row): boolean =>
-    selection.includes(id) || (part !== undefined && selection.includes(part));
+  const isMarked = ({ id, part }: Row): boolean =>
+    marked.includes(id) || (part !== undefined && marked.includes(part));
+
+  /** An object of the counted kind is marked: those folded into a count have no row of their own. */
+  const countMarked = ({ building, name }: Count): boolean =>
+    rowsOfKind(rows, building, name).some((row) => isMarked(row));
 </script>
 
 {#if rows.length > 0}
   <Item.Group aria-label={m.editor_level_list()} class="gap-0.5">
     {#each entries as entry (keyOf(entry))}
       {#if "counted" in entry}
-        <EditorCountRow counted={entry.counted} {ondrill} {onhover} />
+        <EditorCountRow
+          counted={entry.counted}
+          marked={countMarked(entry.counted)}
+          {ondrill}
+          {onhover}
+        />
       {:else if entry.row.pickable}
         <EditorListLine
           row={entry.row}
           {warnings}
-          marked={marked(entry.row)}
+          marked={isMarked(entry.row)}
           {onselect}
           {onremove}
           {onhover}

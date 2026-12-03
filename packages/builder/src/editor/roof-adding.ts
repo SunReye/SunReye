@@ -8,7 +8,7 @@ import type { AddedObject, AddedPlace, Answer, Engine, Hit, Id, Refused } from "
 import type { Picked } from "./filter.ts";
 import type { Item, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
-import { isRoofItem, ROOF_KINDS } from "./roof-kinds.ts";
+import { isRoofItem, pickedAs, ROOF_KINDS } from "./roof-kinds.ts";
 
 /** What each add action adds of a roof item, in its usual size. */
 const OBJECTS = {
@@ -98,7 +98,7 @@ function placeOf(
 const madeOf = (adding: AddingRoofItem, created: readonly Id[]): Picked[] =>
   adding === ADD_RACK
     ? created.slice(0, 1).map((id) => ({ id, kind: "rackField" }))
-    : created.map((id) => ({ id, kind: adding === ADD_WINDOW ? "roofWindow" : "roofItem" }));
+    : created.map((id) => ({ id, kind: pickedAs(OBJECTS[adding].kind) }));
 
 /** Adds the roof item `adding` names: chosen from `menu`, at the face spot, where one that does
  * not fit is not added and the menu says why in its place; else nearest the selected face's

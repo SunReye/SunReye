@@ -229,3 +229,67 @@ test("Back from an object's page returns to the list scrolled to its row, marked
   // The mark is not a selection: nothing is selected.
   await expect.element(page.getByRole("heading", { name: "Gebäude 14" })).not.toBeInTheDocument();
 });
+
+test("Back from an opening, which has no row of its own, marks its building's Fenster und Türen row", async () => {
+  await opened(documentOf(HOUSE, WINDOW));
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Fenster und Türen 1/u }));
+  await userEvent.click(page.getByRole("button", { name: /^Fenster 1 1,20 × 1,40 m/u }));
+  await expect.element(page.getByRole("heading", { name: "Fenster 1" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+
+  const group = page.getByRole("button", { name: /^Fenster und Türen 1/u });
+
+  await expect.poll(() => group.elements().length).toBe(1);
+  await expect.element(group).toHaveAttribute("aria-current", "true");
+  // The other counted kinds, and the building, stay unmarked.
+  await expect
+    .element(page.getByRole("button", { name: /^Dachflächen 2/u }))
+    .not.toHaveAttribute("aria-current");
+  await expect
+    .element(page.getByRole("button", { name: /^Haus\b/u }).first())
+    .not.toHaveAttribute("aria-current");
+});
+
+test("the Back mark goes with the level: back on the same level later, nothing is marked", async () => {
+  await opened(documentOf(HOUSE, WINDOW));
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Fenster und Türen 1/u }));
+  await userEvent.click(page.getByRole("button", { name: /^Fenster 1 1,20 × 1,40 m/u }));
+  await expect.element(page.getByRole("heading", { name: "Fenster 1" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+
+  const group = page.getByRole("button", { name: /^Fenster und Türen 1/u });
+
+  await expect.element(group).toHaveAttribute("aria-current", "true");
+
+  await chooseLevel("Module");
+  await chooseLevel("Gebäude");
+
+  await expect.element(group).toBeVisible();
+  await expect.element(group).not.toHaveAttribute("aria-current");
+});
+
+test("the Back mark goes with the next selection, though it is let go of again", async () => {
+  await opened(documentOf(HOUSE, WINDOW));
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Fenster und Türen 1/u }));
+  await userEvent.click(page.getByRole("button", { name: /^Fenster 1 1,20 × 1,40 m/u }));
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+
+  const group = page.getByRole("button", { name: /^Fenster und Türen 1/u });
+
+  await expect.element(group).toHaveAttribute("aria-current", "true");
+
+  // The house picked in the canvas, then nothing again: Escape lets it go.
+  const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
+  const onRoof = [-3, 3 + Math.tan((35 * Math.PI) / 180) * 1.5, 2.5] as const;
+  const [x, y] = pixelOf(OPENING, canvas, onRoof) ?? [0, 0];
+
+  await press("mouse", [[canvas.left + x, canvas.top + y]]);
+  await expect.element(page.getByRole("heading", { name: "Haus" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(group).toBeVisible();
+  await expect.element(group).not.toHaveAttribute("aria-current");
+});

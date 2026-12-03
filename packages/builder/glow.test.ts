@@ -5,6 +5,9 @@ import { ClampToEdgeWrapping, Color, DataTexture, SRGBColorSpace, Vector2 } from
 import { Glow } from "./src/editor/glow.ts";
 import { ground } from "./src/scene/backdrop.ts";
 
+// Kept as a property: the outcome is three.js's draw order over a GL context, which `bun test` has
+// none of, and the scene browser tests draw no night spill over the floor, so no outcome test can
+// cover it. The property is what three.js sorts see-through meshes by.
 test("the spill draws after the studio floor: both are see-through, and three.js draws such by render order before distance, so a floor drawn later covered the spill on it", () => {
   const floor = ground({
     centre: { value: new Vector2() },
@@ -91,7 +94,7 @@ test("the spill starts at the wall under its window, brightest there", () => {
 test("where it is brightest, the spill is about as wide as its window", () => {
   const rows = seen();
 
-  expect(across(rows[brightest(rows)] ?? [])).toBeGreaterThan(windowShare() * 0.8);
+  expect(Math.abs(across(rows[brightest(rows)] ?? []) - windowShare())).toBeLessThan(0.05);
 });
 
 test("the spill widens as it reaches out", () => {
@@ -124,6 +127,8 @@ test("the spill has no hard edge: dark at its sides and far end, and no step bet
   expect(Math.max(...stepsOf(rows))).toBeLessThan(0.15);
 });
 
+// Kept as a property: whether the far edge takes the wall row's light is the GPU sampler's wrap,
+// which no CPU read of the map's pixels (the tests above read them as the GPU would) reaches.
 test("the spill's map does not wrap: its far edge would take the light of its row along the wall", () => {
   const map = new Glow().spill.material.map;
 

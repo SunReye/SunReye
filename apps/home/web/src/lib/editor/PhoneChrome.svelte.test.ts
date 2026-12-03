@@ -146,6 +146,9 @@ test("the aerial toggle is in the drawer, and brings the image and puts it away"
   await expect
     .element(drawer().getByRole("slider", { name: "Deckkraft" }))
     .toHaveAttribute("aria-valuenow", "100");
+  // Its row says what it is and its value beside the slider.
+  await expect.element(drawer().getByText("Deckkraft", { exact: true })).toBeVisible();
+  await expect.element(drawer().getByText("100 %", { exact: true })).toBeVisible();
 
   await userEvent.click(toggle);
 
@@ -153,3 +156,21 @@ test("the aerial toggle is in the drawer, and brings the image and puts it away"
   await expect.element(drawer().getByRole("slider", { name: "Deckkraft" })).not.toBeInTheDocument();
   expect(page.getByText("© Karte").query()).toBeNull();
 });
+
+test.each(["Tag", "Jahr"])(
+  "the drawer's sun plays %s under its word, not as an icon like the other",
+  async (word) => {
+    await opened([NOT], TIMING);
+    await userEvent.click(view());
+
+    const button = drawer().getByRole("button", { name: `${word} abspielen` });
+
+    await expect.element(button).toBeVisible();
+    await expect.element(button.getByText(word, { exact: true })).toBeVisible();
+
+    // Drawn, not read to a screen reader only: the word has a width of its own.
+    const shown = button.getByText(word, { exact: true }).element().getBoundingClientRect();
+
+    expect(shown.width).toBeGreaterThan(10);
+  },
+);

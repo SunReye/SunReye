@@ -7,17 +7,18 @@
   import { m } from "../paraglide/messages.js";
   import EditorListRow from "./EditorListRow.svelte";
   import type { Row } from "./listing.ts";
-  import { walledOf } from "./row-groups.ts";
+  import { walledOf, type Marked } from "./row-groups.ts";
   import { factWords, rowWords, wallWords } from "./row-words.ts";
 
   let {
     rows,
-    selection,
+    marked,
     onselect,
     onhover,
   }: {
     rows: readonly Row[];
-    selection: readonly Id[];
+    /** The objects whose rows are marked. */
+    marked: Marked;
     onselect: (id: Id) => void;
     onhover: (id: Id | undefined) => void;
   } = $props();
@@ -34,7 +35,7 @@
   <EditorListRow
     label={rowWords(row)}
     fact={row.fact && factWords(row.fact)}
-    marked={selection.includes(row.id)}
+    marked={marked.includes(row.id)}
     onclick={() => {
       onselect(row.id);
     }}
