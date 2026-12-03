@@ -174,7 +174,9 @@ test("on a phone Wire asks for a roof view first", async () => {
 
   await expect
     .element(page.getByRole("group", { name: "Status" }).getByRole("status"))
-    .toHaveTextContent("Öffne zum Verdrahten eine Dachfläche.");
+    .toHaveTextContent(
+      "Zum Verdrahten eine Dachansicht öffnen: unter Module die Dachfläche antippen, dann ⋯ → Dachansicht.",
+    );
 });
 
 test("on a phone the roof view the prompt asks for is opened from a face's ⋯ and kept into Wire", async () => {
@@ -200,7 +202,13 @@ test("on a phone the roof view the prompt asks for is opened from a face's ⋯ a
 
   // The roof view stays with the level: Wire has what it asked for.
   await expect.element(page.getByRole("button", { name: "Zurück" })).toBeVisible();
-  expect(page.getByText("Öffne zum Verdrahten eine Dachfläche.").query()).toBeNull();
+  expect(
+    page
+      .getByText(
+        "Zum Verdrahten eine Dachansicht öffnen: unter Module die Dachfläche antippen, dann ⋯ → Dachansicht.",
+      )
+      .query(),
+  ).toBeNull();
 });
 
 test("the Strings level enters Wire, and the modules in no string are wired into a new string from the toolbar", async () => {
