@@ -439,7 +439,7 @@ fn a_module_on_a_flat_roof_is_not_carried_onto_a_parapets_top() {
     let answer = reshape(&mut engine, "flachdachMitAttika").unwrap();
 
     assert_eq!(before.len(), 1);
-    assert!(super::module_places::modules(&engine).is_empty());
+    assert_eq!(super::module_places::modules(&engine), []);
     assert_eq!(
         answer.warnings,
         [Warning {
