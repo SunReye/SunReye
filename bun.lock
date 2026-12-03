@@ -62,6 +62,7 @@
         "tailwind-variants": "3.3.1",
         "tailwindcss": "4.3.5",
         "three": "0.187.0",
+        "three-mesh-bvh": "0.9.1",
         "typescript": "6.0.3",
         "vaul-svelte": "1.0.0-next.7",
         "vite": "8.3.6",
@@ -81,6 +82,7 @@
         "bits-ui": "2.20.6",
         "svelte": "5.57.3",
         "three": "0.187.0",
+        "three-mesh-bvh": "0.9.1",
       },
       "peerDependencies": {
         "@internationalized/date": "^3.12.4",
@@ -1358,6 +1360,8 @@
     "tapable": ["tapable@2.3.3", "", {}, "sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A=="],
 
     "three": ["three@0.187.0", "", {}, "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA=="],
+
+    "three-mesh-bvh": ["three-mesh-bvh@0.9.1", "", { "peerDependencies": { "three": ">= 0.159.0" } }, "sha512-WNT+m9jGQgtp4YdtwEnl4oFylNVifRf7iphlwWdJ4bJu7oNkY0xHIyntep9OzHuR1hpe/pyAP840gB/EsYDJfg=="],
 
     "tinybench": ["tinybench@6.2.3", "", {}, "sha512-Al01C2JIBnO2CXCAPbpAl6sUiOZHeThGtHYNTa51JRw9PyWOCdr+9Ong05R4qg/Sk3+H645E8ov1h2c58ityNw=="],
 

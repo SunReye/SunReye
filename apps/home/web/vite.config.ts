@@ -76,6 +76,8 @@ export default defineConfig({
       "three/addons/lines/Line2.js",
       "three/addons/lines/LineGeometry.js",
       "three/addons/lines/LineMaterial.js",
+      "three/addons/utils/unwrapUVs.js",
+      "three-mesh-bvh",
       ...icons(),
       "bits-ui",
       "tailwind-merge",
