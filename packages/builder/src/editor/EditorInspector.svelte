@@ -30,6 +30,8 @@
     onselect,
     onhover,
     onmenu,
+    refusal,
+    onday,
   }: {
     view: View;
     /** Why the host has no year's run yet, in its words: the Ertrag level shows it. */
@@ -50,6 +52,9 @@
     onhover: (id: Id | undefined) => void;
     /** The page's "⋯" was pressed: the menu opens at this point of the canvases' frame. */
     onmenu: (at: [number, number]) => void;
+    /** A refusal's code in the host's words (ADR 9): Save's popover says why a Save was not kept. */
+    refusal: (code: string) => string;
+    onday: (day: string) => void;
   } = $props();
 
   lendErtragNote(() => note);
@@ -112,7 +117,7 @@
   }
 </script>
 
-<EditorSheet {sheeted} {open} {onopen}>
+<EditorSheet {sheeted} {open} {onopen} {view} {refusal} {onact} {onday}>
   <DrillPush
     at={key}
     depth={depthOf(view, kinded)}
@@ -122,11 +127,19 @@
   >
     {#snippet children(shown)}
       {@const at = shown === key ? current : (seen.get(shown) ?? current)}
-      <EditorPageHead view={at.view} kinded={at.kinded} onback={back} {onact} {onmenu} />
+      <EditorPageHead
+        view={at.view}
+        kinded={at.kinded}
+        onback={back}
+        {onact}
+        {onmenu}
+        onopen={sheeted && !open ? () => onopen(true) : undefined}
+      />
       <EditorPage
         view={at.view}
         kinded={at.kinded}
         current={shown === key}
+        peeking={sheeted && !open}
         {onact}
         {onenter}
         {onselect}

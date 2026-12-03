@@ -377,6 +377,10 @@
       onselect={select}
       onhover={over}
       onmenu={menuAt}
+      {refusal}
+      onday={(day) => {
+        enter({ day });
+      }}
     />
   {/if}
 </div>

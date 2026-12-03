@@ -19,6 +19,7 @@
     view,
     kinded,
     current,
+    peeking = false,
     onact,
     onenter,
     onselect,
@@ -31,6 +32,8 @@
     kinded?: Kinded | undefined;
     /** It is the page in place, not one sliding away. */
     current: boolean;
+    /** A sheet peeks: its body cannot be reached. */
+    peeking?: boolean;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     onselect: (id: Id) => void;
@@ -42,7 +45,10 @@
 </script>
 
 <!-- Its parts keep their height: the page scrolls instead. -->
-<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 scroll-fade-y *:shrink-0">
+<div
+  class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 scroll-fade-y *:shrink-0"
+  inert={peeking}
+>
   {#if current}
     <EditorStart {view} {onact} />
   {/if}
