@@ -111,17 +111,19 @@
    * selection or level. A mark, not a selection: nothing is outlined or edited by it. */
   let came = $state.raw<{ readonly ids: readonly Id[]; readonly level: View["level"] }>();
 
-  $effect.pre(() => {
-    if (came === undefined) return;
-
-    const other = view.selection.length > 0 && view.selection.join() !== came.ids.join();
-
-    if (other || view.level !== came.level) came = undefined;
-  });
+  /** `came` while it holds: no other object is selected, and the level is the one Back left. A row
+   * clicked lets it go for good, as the canvas's pick of another object does only while it lasts. */
+  const held = $derived(
+    came !== undefined &&
+      view.level === came.level &&
+      (view.selection.length === 0 || view.selection.join() === came.ids.join())
+      ? came
+      : undefined,
+  );
 
   /** The rows marked: the selection's, else what Back came from. */
   const marked = $derived(
-    view.selection.length === 0 && came !== undefined ? came.ids : view.selection,
+    view.selection.length === 0 && held !== undefined ? held.ids : view.selection,
   );
 
   function back(): void {
@@ -133,6 +135,11 @@
 
     came = { ids: view.selection, level: view.level };
     onact("back");
+  }
+
+  function select(id: Id): void {
+    came = undefined;
+    onselect(id);
   }
 
   function drill({ building, name }: Count): void {
@@ -167,7 +174,7 @@
         peeking={sheeted && !open}
         {onact}
         {onenter}
-        {onselect}
+        onselect={select}
         {onhover}
         ondrill={drill}
       />
