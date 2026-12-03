@@ -91,7 +91,7 @@ test("the spill starts at the wall under its window, brightest there", () => {
 test("where it is brightest, the spill is about as wide as its window", () => {
   const rows = seen();
 
-  expect(across(rows[brightest(rows)] ?? [])).toBeGreaterThan(windowShare() * 0.8);
+  expect(Math.abs(across(rows[brightest(rows)] ?? []) - windowShare())).toBeLessThan(0.05);
 });
 
 test("the spill widens as it reaches out", () => {

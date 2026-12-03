@@ -7,12 +7,16 @@ const SIZE = 64;
 /** A lit room's warm light, as sRGB. */
 const WARM = [255, 196, 120] as const;
 
+/** How far the spill reaches past a window's sides, as a share of the window's width, each side:
+ * glow.ts lays the spill's quad so, and the light below fits it. */
+export const WIDER = 0.3;
+
 /** Where the light ends each side, as a share of the spill's half-width, at the wall and at its
- * far end; it fades over `SOFT` inside that. Half bright, it is the window's own width at the
- * wall (glow.ts lays the spill 30 % wider each side), and wider out. */
-const NEAR = 0.8;
-const FAR = 0.98;
+ * far end; it fades over `SOFT` inside that. At the wall it is half bright at the window's own
+ * edge, which lies at `0.5 / (0.5 + WIDER)` of the half-width, and wider out. */
 const SOFT = 0.4;
+const NEAR = 0.5 / (0.5 + WIDER) + SOFT / 2;
+const FAR = 0.98;
 
 const smooth = (t: number): number => {
   const clamped = Math.min(1, Math.max(0, t));
@@ -31,7 +35,9 @@ function light(x: number, y: number): number {
   return along * (1 - smooth((off - half + SOFT) / SOFT));
 }
 
-/** One channel of `srgb` at `lit` light, encoded back to sRGB as the map is read. */
+/** One channel of `srgb` at `lit` light, encoded back to sRGB as the map is read. Written out
+ * here, not by three's colour conversion, as this module stays free of three.js (the pixels run
+ * without a GL stack). */
 function encoded(srgb: number, lit: number): number {
   const c = srgb / 255;
   const linear = (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * lit;
