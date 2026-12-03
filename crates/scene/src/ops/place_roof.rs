@@ -298,9 +298,10 @@ impl PlaceRoof {
         Ok(made(recipe, &roof.laid(), roof.corner, roof.turn, id))
     }
 
-    /// This roof with its top worked out from its pitch, where it is placed by one. Refused
-    /// beside a top or out of range (`invalid_number`), and for a kind whose faces would not
-    /// all share one pitch over this rectangle (`wrong_kind`).
+    /// This roof with its top worked out from its pitch, where it is placed by one, or from 35°
+    /// where a sloped kind is given neither top nor pitch. Refused beside a top or out of range
+    /// (`invalid_number`), and for a kind whose faces would not all share one pitch over this
+    /// rectangle (`wrong_kind`).
     fn topped(&self) -> Result<Self, Refusal> {
         let unset = self.top == 0.0 && self.roof != ReadyRoof::Flachdach;
         let Some(pitch) = self.pitch.or_else(|| unset.then_some(PITCH)) else {
