@@ -38,19 +38,24 @@
     onselect(chip.id);
   }}
   class={[
-    "canvas-chip h-7 gap-1.5 px-2 text-xs ring-1 ring-border/60 elevation-1",
+    "canvas-chip pointer-events-auto w-full gap-1.5 px-2 text-xs ring-1 ring-border/60 elevation-1",
+    chip.kind === "string" ? "h-auto min-h-7 py-1" : "h-full",
     chip.stale && "opacity-60",
   ]}
   title={chip.stale ? m.live_stale_short() : undefined}
   aria-label={m.flow_details({ name })}
 >
-  <span class="size-1.5 rounded-full" style:background-color={flowColour(flow)}></span>
+  <span class="size-1.5 shrink-0 rounded-full" style:background-color={flowColour(flow)}></span>
   <Icon
-    class={["size-3.5", chip.kind === "inverter" && "text-muted-foreground"]}
+    class={["size-3.5 shrink-0", chip.kind === "inverter" && "text-muted-foreground"]}
     style={chip.kind === "inverter" ? undefined : `color: ${flowColour(flow)}`}
   />
-  {#if chip.name !== null}<span class="text-muted-foreground">{chip.name}</span>{/if}
-  <ChipPower {chip} />
+  {#if chip.name !== null}
+    <span class="min-w-0 wrap-anywhere whitespace-normal text-left text-muted-foreground">
+      {chip.name}
+    </span>
+  {/if}
+  <span class={[chip.kind === "string" && "w-16 shrink-0 text-right"]}><ChipPower {chip} /></span>
   {#if chip.soc !== null}
     <span class="text-muted-foreground"><AnimatedNumber value={chip.soc} digits={0} /> %</span>
   {/if}

@@ -6,6 +6,9 @@ import { motion } from "@sunreye/builder/motion";
 import type { SceneFailure } from "@sunreye/builder/canvas";
 import { idle, rememberedWebgl2, rememberWebgl2, warm } from "@sunreye/builder/canvas";
 
+/** How long the 3D scene dissolves out over the 2D flow when switching 3D → 2D, in ms. */
+const LEAVE_MS = 250;
+
 export class SceneLoad {
   /** Whether this browser draws WebGL2: as the last visit found, until the worker answers. */
   webgl2 = $state(rememberedWebgl2());
@@ -16,11 +19,15 @@ export class SceneLoad {
   slow = $state(false);
   /** The scene may mount and start loading three.js. */
   mounted = $state(false);
+  /** True briefly while a ready 3D scene dissolves out over the 2D flow. */
+  leaving = $state(false);
   /** Bumped by a retry. */
   #attempt = $state(0);
 
   #first = true;
+  #active = false;
   #settle: ReturnType<typeof setTimeout> | undefined;
+  #leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * Loads whenever the scene becomes `wanted`, and again on a retry. An effect, as the wish
@@ -37,6 +44,9 @@ export class SceneLoad {
 
   /** Starts a load; the disposer cancels it. */
   #begin(): () => void {
+    clearTimeout(this.#leaveTimer);
+    this.leaving = false;
+    this.#active = true;
     this.stage = "loading";
     this.slow = false;
     this.mounted = false;
@@ -61,11 +71,28 @@ export class SceneLoad {
     };
   }
 
-  /** The flow shows instead: the next 3D fades in over it. */
+  /** The flow shows instead: dissolves a ready 3D layer out, and the next 3D fades in over it. */
   #leave(): () => void {
     this.#first = false;
 
-    return () => {};
+    const fadeOut = this.#active && untrack(() => this.stage === "ready") && !motion.still;
+
+    this.#active = false;
+
+    if (!fadeOut) {
+      this.leaving = false;
+
+      return () => {};
+    }
+
+    this.leaving = true;
+    this.#leaveTimer = setTimeout(() => {
+      this.leaving = false;
+    }, LEAVE_MS);
+
+    return () => {
+      clearTimeout(this.#leaveTimer);
+    };
   }
 
   retry(): void {

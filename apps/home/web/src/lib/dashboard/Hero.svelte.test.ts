@@ -182,3 +182,17 @@ test("the camera is locked: one finger is the page's, until the lock is opened",
   // The orbit ends with the finger and keeps the view it reached.
   await settle(() => localStorage.getItem(KEPT) !== null);
 });
+
+test("switching from 3D to 2D shows the 2D flow immediately and dissolves the 3D scene out", async () => {
+  await hero();
+  await settle(() => sceneFigure().query() !== null);
+  await expect.element(sceneFigure()).toBeVisible();
+  await settle(() => getComputedStyle(sceneFigure().element()).opacity === "1");
+
+  await page.getByRole("radio", { name: "2D" }).click();
+
+  // The 2D flow is immediately present underneath while the 3D layer fades out and then unmounts.
+  expect(flowShown()).toBe(true);
+  await settle(() => sceneFigure().query() === null);
+  expect(flowShown()).toBe(true);
+});

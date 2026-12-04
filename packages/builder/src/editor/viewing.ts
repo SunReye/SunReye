@@ -12,7 +12,16 @@ import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer, type Flowing } from "./renderer.ts";
-import { hosting, type Hosting, type Reader } from "./scene-hosting.ts";
+import {
+  hosting,
+  houseOf,
+  type Hosting,
+  type Place,
+  type Reader,
+  type Weather,
+} from "./scene-hosting.ts";
+
+export type { Place, Weather };
 
 /** Why a scene is not drawn: "webgl2" when this browser has none. */
 export type SceneFailure = "webgl2" | "failed";
@@ -47,12 +56,15 @@ const NO_ZONES = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 /** A controller that only looks: on an engine of its own holding `document`, which `renderer`
  * draws. One the engine does not read throws. */
-function looking(renderer: Renderer, { wasm, document, kept, plant }: Viewed): [Editor, Engine] {
+function looking(renderer: Renderer, { wasm, document, kept, plant }: Viewed) {
   const engine = observed(openEngine(wasm), (call) => {
     const change = changeOf(call);
 
     if (change !== undefined) renderer.show(change);
   });
+
+  let corners: ReturnType<typeof houseOf> | undefined;
+  const house = () => (corners ??= houseOf(engine, plant));
 
   const editor = new Editor({
     engine,
@@ -63,6 +75,7 @@ function looking(renderer: Renderer, { wasm, document, kept, plant }: Viewed): [
     filters: [{ name: "view", pickable: [], modes: ["select"] }],
     // Only whether a device is the plant's is read here: nothing lists or offers them.
     plant: plant && [...plant].map((id) => ({ id, name: "", kinds: [] })),
+    orbit: house,
     views: {
       read: () => read(kept),
       write: (text) => {
@@ -71,7 +84,11 @@ function looking(renderer: Renderer, { wasm, document, kept, plant }: Viewed): [
     },
   });
 
-  return [editor, engine];
+  const subject = house();
+
+  renderer.subject(subject);
+
+  return { editor, engine, house: subject };
 }
 
 /** The scene of `stored`'s document on `canvas`, its camera locked until `lock(false)`; why not,
@@ -85,29 +102,31 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
     return "webgl2";
   }
 
-  let editor: Editor;
-  let engine: Engine;
+  let scene: ReturnType<typeof looking>;
 
   try {
-    [editor, engine] = looking(renderer, stored);
+    scene = looking(renderer, stored);
   } catch {
     renderer.dispose();
 
     return "failed";
   }
 
+  const { editor, engine, house } = scene;
   const bake = new ShownBake(renderer);
 
-  // A bake that cannot be read leaves live occlusion: nothing to tell.
   if (stored.bake !== undefined) shownBake(bake, engine, stored.bake).catch(() => null);
 
-  // No menu opens here, so a finger held is never a long press: a slow drag still turns the camera.
   const stops = [shown(editor, renderer, canvas, NO_ZONES), flown(editor, false)];
   let unwatch: (() => void) | undefined;
   const hiding = hidingGone(engine.lines(), stored.plant);
 
   return {
-    ...hosting(renderer, { editor, engine, canvas, bodyBake: stored.bodyBake }, stored.plant),
+    ...hosting(
+      renderer,
+      { editor, engine, canvas, house, bodyBake: stored.bodyBake },
+      stored.plant,
+    ),
     lines: () => engine.lines(),
     flow: (states, still) => {
       renderer.flow(hiding(states), still);

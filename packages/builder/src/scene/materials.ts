@@ -13,6 +13,7 @@ import {
   MeshStandardMaterial,
   NoColorSpace,
   RepeatWrapping,
+  ShaderChunk,
   SRGBColorSpace,
 } from "three";
 import { GROUPS, type GroupName, type Pixels } from "./pixels.ts";
@@ -124,15 +125,17 @@ export function litGlass(): MeshPhysicalMaterial {
 }
 
 /** The light lit panes spill on the floor or a roof below them: warm light added over what it
- * lies on, out until the lamps come on. No light source lights it. */
+ * lies on, out until the lamps come on. No light source lights it; fog attenuates the added light
+ * toward zero so the landing's own fog is never added twice (ADR 23). */
 export function spilt(): MeshBasicMaterial {
   const light = map("spill", "map");
 
-  // Brightest along its edge at the wall: repeated, that row would bleed into its far edge.
+  // Brightest along its peak; repeated, either end would bleed into the opposite edge.
   light.wrapS = light.wrapT = ClampToEdgeWrapping;
 
-  return new MeshBasicMaterial({
+  const material = new MeshBasicMaterial({
     map: light,
+    vertexColors: true,
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -143,6 +146,19 @@ export function spilt(): MeshBasicMaterial {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   });
+
+  // The landing already carries the fog colour. The additive decal contributes light alone.
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js patches it in place.
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <fog_fragment>",
+      ShaderChunk.fog_fragment.replace("fogColor", "vec3(0.0)"),
+    );
+  };
+
+  material.customProgramCacheKey = () => "spill-fog";
+
+  return material;
 }
 
 /** Existing PV's field: dark and glassy as a module is, with no cells drawn. */

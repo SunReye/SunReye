@@ -8,6 +8,8 @@ import "../../app.css";
 import { DirectionalLight, Fog, Mesh, MeshStandardMaterial, PerspectiveCamera } from "three";
 import { expect, test } from "vitest";
 import { Stage } from "../../../../../../packages/builder/src/editor/stage.svelte.ts";
+import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
+import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import {
   trialOf,
   type Layers,
@@ -72,4 +74,36 @@ test("fog closes the air in and lying snow whitens the floor; while something is
   expect(fogged.floor).not.toBe(clear.floor);
   expect(picked.fog).toBe(clear.fog);
   expect(picked.floor).toBe(fogged.floor);
+});
+
+test("dashboard sky sets sun position, fog and night lamps, and survives camera moves", () => {
+  const canvas = document.createElement("canvas");
+  const renderer = new Renderer(canvas, { loop: () => () => {}, frame: () => {} });
+  const { studio, model } = renderer.baking();
+  const sun = studio.scene.children.find((light) => light instanceof DirectionalLight);
+
+  if (sun === undefined || !(studio.scene.fog instanceof Fog)) throw new TypeError("no sun or fog");
+
+  const clearFog = studio.scene.fog.far;
+  const foggyMorning = trialOf({ sky: "overcast", fall: "none", fog: true, lying: false });
+
+  // Early morning in fog: overcast closes shadows and fog pulls the air in.
+  renderer.sky({ zenith: 86, azimuth: -100 }, foggyMorning, null, true);
+  expect(studio.scene.fog.far).toBeLessThan(clearFog);
+  expect(sun.shadow.intensity).toBeLessThan(0.1);
+
+  const fogAfterSet = studio.scene.fog.far;
+
+  // Orbiting the camera calls renderer.look without time/weather — must NOT reset the dashboard sky.
+  renderer.look({ camera: OPENING });
+  expect(studio.scene.fog.far).toBe(fogAfterSet);
+  expect(sun.shadow.intensity).toBeLessThan(0.1);
+
+  // Night turns window lamps on, and camera moves keep them on.
+  renderer.sky({ zenith: 110, azimuth: 0 }, trialOf(CLEAR), null, true);
+  expect(model.glow.on).toBe(true);
+  renderer.look({ camera: { ...OPENING, azimuth: 90 } });
+  expect(model.glow.on).toBe(true);
+
+  renderer.dispose();
 });

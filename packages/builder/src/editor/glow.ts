@@ -13,18 +13,26 @@ import {
   type MeshPhysicalMaterial,
 } from "three";
 import { litGlass, spilt } from "../scene/materials.ts";
-import { WIDER } from "../scene/spill-pixels.ts";
 
 /** How strongly a lit pane glows at night. */
 const GLOW = 2.4;
 
-/** How far out from its pane the spill reaches, from where to where, in metres: from the wall,
- * where its light meets it, the pane lying a hair out of the wall. Past the pane's sides it reaches
- * `WIDER` of its width. */
-const OUT = [0, 1.1] as const;
-
-/** How far over what it lies on the spill is laid, and over the floor where it lies on nothing. */
-const OVER = 0.02;
+/** In metres and metres per metre of sill height (ADR 35 *Night*): light leaves through the
+ * opening and falls at an angle, so its patch begins `start` out from the wall and `slope`
+ * further per metre of sill, is `reach` deep and `past` wider than the opening on each side,
+ * deeper by `stretch` and wider by `spread` per metre, and fainter until none lands from
+ * `ceiling` up. */
+const SPILL = {
+  start: 0.15,
+  slope: 0.6,
+  reach: 2.2,
+  stretch: 1,
+  past: 0.5,
+  spread: 0.5,
+  ceiling: 3,
+  probe: 0.05,
+  lift: 0.04,
+} as const;
 
 const DOWN = new Vector3(0, -1, 0);
 
@@ -114,32 +122,20 @@ export class Glow {
     this.#panes.delete(id);
   }
 
-  /** Lays the spill under every lit pane, on what of `under` lies below it, else on the floor. */
+  /** Lays the spill under every lit pane, projected by its sill height onto what lies below it. */
   lay(under: readonly Mesh[]): void {
     const corners: number[] = [];
     const uvs: number[] = [];
+    const colours: number[] = [];
     const indices: number[] = [];
 
-    for (const { from, to, out } of [...this.#panes.values()].flat()) {
-      const wider = new Vector3().subVectors(to, from).multiplyScalar(WIDER);
-      const ends = [from.clone().sub(wider), to.clone().add(wider)];
-      const first = corners.length / 3;
-
-      for (const [v, away] of OUT.entries()) {
-        for (const [u, end] of ends.entries()) {
-          const at = end.clone().addScaledVector(out, away);
-
-          corners.push(at.x, this.#below(at, from.y, under), at.z);
-          uvs.push(u, v);
-        }
-      }
-
-      indices.push(first, first + 1, first + 3, first, first + 3, first + 2);
-    }
+    for (const pane of [...this.#panes.values()].flat())
+      this.#cast(pane, under, { corners, uvs, colours, indices });
 
     const geometry = new BufferGeometry()
       .setAttribute("position", new BufferAttribute(new Float32Array(corners), 3))
       .setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2))
+      .setAttribute("color", new BufferAttribute(new Float32Array(colours), 3))
       .setIndex(indices);
 
     this.spill.geometry.dispose();
@@ -165,13 +161,115 @@ export class Glow {
     this.spill.material.dispose();
   }
 
-  /** The height the spill lies at under `at`, looking down from `top`: over the first of `under`
-   * it meets, else over the floor. */
-  #below(at: Vector3, top: number, under: readonly Mesh[]): number {
+  /** Projects one pane's spill patch by its sill height over the surface beneath it. */
+  #cast(
+    { from, to, out }: Pane,
+    under: readonly Mesh[],
+    into: { corners: number[]; uvs: number[]; colours: number[]; indices: number[] },
+  ): void {
+    const span = new Vector3(to.x - from.x, 0, to.z - from.z);
+    const width = span.length();
+
+    if (width <= 0) return;
+
+    const mid = from.clone().add(to).multiplyScalar(0.5).addScaledVector(out, SPILL.probe);
+    const landing = this.#hit(mid, from.y, under);
+    const floor = landing === undefined ? 0 : landing.y;
+    const sill = Math.max(0, from.y - floor);
+    const strength = 1 - sill / SPILL.ceiling;
+
+    if (strength <= 0) return;
+
+    const near = SPILL.start + sill * SPILL.slope;
+    const far = near + SPILL.reach + sill * SPILL.stretch;
+    const past = SPILL.past + sill * SPILL.spread;
+    const across = span.divideScalar(width);
+
+    const ends = [
+      from.clone().addScaledVector(across, -past),
+      to.clone().addScaledVector(across, past),
+    ] as const;
+
+    const [reached, targets] =
+      landing === undefined
+        ? [far, under]
+        : [this.#reachOn(ends, out, near, far, from.y, landing.mesh), [landing.mesh]];
+
+    if (reached <= near) return;
+
+    this.#quad({ ends, out, near, far: reached, top: from.y, floor, strength }, targets, into);
+  }
+
+  /** Appends one spill quad over `targets` with vertex strength `strength`. */
+  #quad(
+    patch: {
+      readonly ends: readonly [Vector3, Vector3];
+      readonly out: Vector3;
+      readonly near: number;
+      readonly far: number;
+      readonly top: number;
+      readonly floor: number;
+      readonly strength: number;
+    },
+    targets: readonly Mesh[],
+    into: { corners: number[]; uvs: number[]; colours: number[]; indices: number[] },
+  ): void {
+    const first = into.corners.length / 3;
+
+    for (const [v, away] of [patch.near, patch.far].entries()) {
+      for (const [u, end] of patch.ends.entries()) {
+        const at = end.clone().addScaledVector(patch.out, away);
+        const y = (this.#hit(at, patch.top, targets)?.y ?? patch.floor) + SPILL.lift;
+
+        into.corners.push(at.x, y, at.z);
+        into.uvs.push(u, v);
+        into.colours.push(patch.strength, patch.strength, patch.strength);
+      }
+    }
+
+    into.indices.push(first, first + 1, first + 3, first, first + 3, first + 2);
+  }
+
+  /** Furthest distance in `[near, far]` along `out` where both `ends` still land on `roof`. */
+  #reachOn(
+    ends: readonly [Vector3, Vector3],
+    out: Vector3,
+    near: number,
+    far: number,
+    top: number,
+    roof: Mesh,
+  ): number {
+    const onRoof = (away: number): boolean =>
+      ends.every(
+        (end) => this.#hit(end.clone().addScaledVector(out, away), top, [roof]) !== undefined,
+      );
+
+    if (!onRoof(near)) return near;
+
+    if (onRoof(far)) return far;
+
+    let [low, high] = [near, far];
+
+    for (let step = 0; step < 8; step++) {
+      const mid = (low + high) / 2;
+
+      if (onRoof(mid)) low = mid;
+      else high = mid;
+    }
+
+    return low;
+  }
+
+  /** The first of `under` beneath `at` looking down from `top`, if any. */
+  #hit(
+    at: Vector3,
+    top: number,
+    under: readonly Mesh[],
+  ): { readonly y: number; readonly mesh: Mesh } | undefined {
     this.#rays.set(new Vector3(at.x, top, at.z), DOWN);
 
-    const [hit] = this.#rays.intersectObjects([...under], false);
+    const [hit] = this.#rays.intersectObjects<Mesh>([...under], false);
 
-    return (hit?.point.y ?? 0) + OVER;
+    return hit === undefined ? undefined : { y: hit.point.y, mesh: hit.object };
   }
 }

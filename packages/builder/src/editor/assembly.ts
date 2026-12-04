@@ -35,11 +35,11 @@ export interface Own extends Pick<Workings, "mode" | "chosen" | "modes" | "choos
 /** The parts of an editor on `opening`'s engine and document: one the engine does not read throws
  * its refusal. */
 export function assembled(
-  { engine, clock, filters, canvases, views: keeping, ...opening }: Readonly<Opening>,
+  { engine, clock, filters, canvases, views: keeping, orbit, ...opening }: Readonly<Opening>,
   { changed, inForce, results, ...own }: Own,
 ): Workings {
   const { now } = clock;
-  const views = new Views({ engine, canvases, now, keeping });
+  const views = new Views({ engine, canvases, now, keeping, orbit });
   const picks = new Picks(engine, filters);
 
   picks.known.plant = opening.plant;

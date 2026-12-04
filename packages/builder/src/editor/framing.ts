@@ -3,8 +3,9 @@
 // perspective and a parallel view.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a mesh's corners are a typed array. */
 import type { Engine } from "@sunreye/scene";
-import { FOV, frameOf, type Camera, type Canvas, type Vec3 } from "./camera.ts";
+import { FOV, frameOf, pixelOf, type Camera, type Canvas, type Vec3 } from "./camera.ts";
 import type { Look } from "./cameras.ts";
+import { houseOf } from "./scene-objects.ts";
 
 /** Pixels between what is framed and the zones round it. */
 const MARGIN = 24;
@@ -116,6 +117,30 @@ export function framed(facing: Camera, corners: readonly Vec3[], canvas: Canvas)
   return { ...facing, target: [at(0), at(1), at(2)], distance };
 }
 
+/** Midpoint of the bounding box around `corners`; undefined when empty. */
+export function centreOf(corners: readonly Vec3[]): Vec3 | undefined {
+  if (corners.length === 0) return undefined;
+
+  const mid = (axis: 0 | 1 | 2): number => {
+    const values = corners.map((corner) => corner[axis]);
+
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  };
+
+  return [mid(0), mid(1), mid(2)];
+}
+
+/** `facing` framed to fit `corners` on `canvas` with `target` pinned to their box's midpoint. */
+export function framedAbout(facing: Camera, corners: readonly Vec3[], canvas: Canvas): Camera {
+  const target = centreOf(corners);
+
+  if (target === undefined) return facing;
+
+  const { distance } = framed(facing, boxOf(corners), canvas);
+
+  return { ...facing, target, distance };
+}
+
 /** Reads the scene once and answers how a camera frames it on a canvas at the turn it has: the
  * camera itself where nothing stands. */
 export function framingOf(
@@ -124,6 +149,39 @@ export function framingOf(
   const corners = sceneCorners(engine);
 
   return (camera, canvas) => (corners === undefined ? camera : framed(camera, corners, canvas));
+}
+
+/** Frames the plant's buildings while editing, falling back to the full scene. */
+export function plantFrame(
+  engine: Pick<Engine, "elements" | "read">,
+  camera: Camera,
+  canvas: Canvas,
+): Camera {
+  const corners = houseOf(engine);
+
+  return corners.length === 0
+    ? framingOf(engine)(camera, canvas)
+    : framed(camera, boxOf(corners), canvas);
+}
+
+/** Whether a kept 3D view opens with the middle of the plant outside the working area. */
+export function missesPlant(
+  engine: Pick<Engine, "elements" | "read">,
+  camera: Camera,
+  canvas: Canvas,
+): boolean {
+  const centre = centreOf(houseOf(engine));
+
+  if (centre === undefined) return false;
+
+  const { width, height, zones = NO_ZONES } = canvas;
+  const pixel = pixelOf(camera, canvas, centre);
+
+  if (pixel === undefined) return true;
+
+  const [x, y] = pixel;
+
+  return x < zones.left || x > width - zones.right || y < zones.top || y > height - zones.bottom;
 }
 
 /** What a canvas holds that framing reads. */
@@ -142,10 +200,16 @@ export interface Shown {
 export function refitted<Held extends Shown>(
   held: Held,
   engine: Pick<Engine, "elements" | "read">,
+  editor: boolean,
 ): Held {
   if (held.roof !== undefined || held.framed?.includes(held.look) !== true) return held;
 
-  const camera = framingOf(engine)(held.look === "3d" ? held.orbit : held.plan, held.size);
+  const camera = held.look === "plan" ? held.plan : held.orbit;
 
-  return held.look === "3d" ? { ...held, orbit: camera } : { ...held, plan: camera };
+  const framedCamera =
+    editor && held.look === "3d"
+      ? plantFrame(engine, camera, held.size)
+      : framingOf(engine)(camera, held.size);
+
+  return held.look === "3d" ? { ...held, orbit: framedCamera } : { ...held, plan: framedCamera };
 }

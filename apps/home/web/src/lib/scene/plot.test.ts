@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
+import { Box3 } from "three";
 import type { Weather } from "../weather/weather.ts";
 import { Plot } from "../../../../../../packages/builder/src/scene/plot.ts";
 import { sceneWeather } from "../../../../../../packages/builder/src/scene/scene-weather.ts";
@@ -92,14 +93,18 @@ test("the thickest fog starts near the camera and never hides the plot, however 
   const reach = () => [plot.fog.near, plot.fog.far].map((metres) => Math.round(metres * 10) / 10);
 
   plot.fit(0, 0, 10);
-  plot.mist(1);
+  plot.mist(sceneWeather({ ...NONE, visibility: 200 }).fog);
   // 200 m of visibility over ln 50.
   expect(reach()).toEqual([2, 51.1]);
-  // Its far side, 3.5 radii off, keeps a quarter of its contrast and more.
   expect(veiled(plot.fog, 35)).toBeLessThan(0.75);
+
+  // Denser fog (50 m) closes in closer than 200 m while never hiding the plot's far side (3.5 radii).
+  plot.mist(1);
+  expect(plot.fog.far).toBeLessThan(51.1);
+  expect(veiled(plot.fog, 35)).toBeLessThan(0.9);
+
   plot.fit(0, 0, 20);
-  expect(reach()).toEqual([4.7, 95]);
-  expect(veiled(plot.fog, 70)).toBeLessThan(0.75);
+  expect(veiled(plot.fog, 70)).toBeLessThan(0.95);
 });
 
 test("mist a kilometre deep and more leaves the plot's own distances as in clear air", () => {
@@ -125,6 +130,22 @@ test("the floor fades from four fifths of the plot's radius to twice it (ADR 35)
   plot.fit(3, 4, 10);
 
   expect(plot.faded).toEqual({ start: 8, end: 20 });
+});
+
+test("the builder floor surrounds an offset plant and reaches beyond the end of its fade", () => {
+  const plot = new Plot(true);
+
+  plot.fit(1200, -900, 10);
+
+  const { start, end } = plot.faded;
+  const bounds = new Box3().setFromObject(plot.floor);
+
+  expect(start).toBeGreaterThanOrEqual(250);
+  expect(end).toBeGreaterThanOrEqual(1000);
+  expect(bounds.min.x).toBeLessThanOrEqual(1200 - end);
+  expect(bounds.max.x).toBeGreaterThanOrEqual(1200 + end);
+  expect(bounds.min.z).toBeLessThanOrEqual(-900 - end);
+  expect(bounds.max.z).toBeGreaterThanOrEqual(-900 + end);
 });
 
 test("the floor is named, so the weather finds it", () => {

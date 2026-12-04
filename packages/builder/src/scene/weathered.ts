@@ -50,8 +50,11 @@ function builtOf(material: MeshStandardMaterial): Built {
 
 /** A roof's or the ground's finish, an aerial image's too: white under snow, else darker and
  * smoother the wetter. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js recolours in place.
-function lie(material: MeshStandardMaterial, { wet, snow }: Lying): void {
+export function weatherFinish(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js recolours in place.
+  material: MeshStandardMaterial,
+  { wet, snow }: Pick<SceneWeather, "wet" | "snow">,
+): void {
   const built = builtOf(material);
   // Snow hides an aerial image lying there.
   const map = snow ? null : built.map;
@@ -86,8 +89,6 @@ function cover(material: MeshPhysicalMaterial, covered: boolean): void {
   material.envMapIntensity = covered ? 0 : built.envMapIntensity;
 }
 
-type Lying = Pick<SceneWeather, "wet" | "snow">;
-
 /** Finishes `part` and all in it for the `weather`. */
 export function weathered(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js recolours in place.
@@ -103,7 +104,7 @@ export function weathered(
     if (child.name === "module" && material instanceof MeshPhysicalMaterial) {
       cover(material, weather.covered);
     } else if (LYING.has(child.name) && material instanceof MeshStandardMaterial) {
-      lie(material, weather);
+      weatherFinish(material, weather);
     }
   });
 }

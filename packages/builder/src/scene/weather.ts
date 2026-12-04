@@ -62,7 +62,7 @@ export const DRY: SceneWeather = {
 
 /** Metres of visibility where fog starts to show and where it is whole; between, it thickens by
  * the visibility's logarithm, as the eye judges distance. */
-const VISIBILITY = { clear: 10_000, fog: 200 };
+const VISIBILITY = { clear: 10_000, fog: 50 };
 
 /** The fog, 0 to 1, of `metres` of visibility. */
 export function fogAt(metres: number): number {

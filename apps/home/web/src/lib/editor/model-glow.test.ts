@@ -136,11 +136,11 @@ test("the light the lit panes spill is one decal on the floor before them, shown
 
   expect(spill.visible).toBe(true);
 
-  // A quad before each lit pane, on the floor, out from the south wall.
+  // A quad before each lit pane, on the floor, out from the south wall (higher fanlight farther out).
   const corners = cornersOf(spill);
 
   expect(corners).toHaveLength(8);
-  expect(corners.every(([, y = NaN, z = NaN]) => y > 0 && y < 0.05 && z > 4 && z < 5.5)).toBe(true);
+  expect(corners.every(([, y = NaN, z = NaN]) => y > 0 && y < 0.05 && z > 4 && z < 10)).toBe(true);
 
   const [door, window] = [corners.slice(0, 4), corners.slice(4)].map((quad) =>
     quad.reduce((sum, [x = NaN]) => sum + x / 4, 0),
@@ -182,8 +182,8 @@ test("a lit pane in a dormer spills its light on the roof below it", () => {
   const corners = cornersOf(model.glow.spill);
 
   expect(corners).toHaveLength(4);
-  // Over the eave, on the south face, not on the floor 3 m below it.
-  expect(corners.every(([, y = NaN]) => y > 3)).toBe(true);
+  // On the south roof face (whose 0.5 m overhang dips to 2.625 m at the eave), never on the floor.
+  expect(corners.every(([, y = NaN]) => y > 2.5)).toBe(true);
 });
 
 test("night adds no light source", () => {

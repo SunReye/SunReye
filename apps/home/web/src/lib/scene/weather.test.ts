@@ -57,29 +57,37 @@ test("an instant without weather is clear and dry, whatever the plant reads", ()
   });
 });
 
-test("fog thickens as the visibility falls: none from 10 km, whole under 200 m", () => {
-  expect([fog(24_000), fog(10_000), fog(200), fog(50)]).toEqual([0, 0, 1, 1]);
+test("fog thickens as the visibility falls: none from 10 km, whole under 50 m", () => {
+  expect([fog(24_000), fog(10_000), fog(50), fog(20)]).toEqual([0, 0, 1, 1]);
 
   let last = 0;
 
-  for (let metres = 10_000; metres >= 200; metres -= 100) {
+  for (let metres = 10_000; metres >= 50; metres -= 50) {
     expect(fog(metres)).toBeGreaterThanOrEqual(last);
     last = fog(metres);
   }
 
-  // Mist at 4 km shows; fog starts at 1 km, well over half of the way.
+  // Dense fog (100 m) is thicker than 200 m fog; mist at 4 km is light; 1 km sits midway.
+  expect(fog(100)).toBeGreaterThan(fog(200));
+  expect(fog(200)).toBeGreaterThan(fog(500));
   expect(fog(4000)).toBeGreaterThan(0.1);
-  expect(fog(4000)).toBeLessThan(0.4);
-  expect(fog(1000)).toBeGreaterThan(0.5);
+  expect(fog(4000)).toBeLessThan(0.3);
+  expect(fog(1000)).toBeGreaterThan(0.35);
+  expect(fog(1000)).toBeLessThan(0.55);
 });
 
-test("the codes 45 and 48 are fog without a visibility, as the archive has them: 1 km's", () => {
+test("the codes 45 and 48 fall back to 1 km only when visibility is missing; known visibility always wins", () => {
   const km = sceneWeather(weather({ visibility: 1000 })).fog;
 
   expect(sceneWeather(weather({ code: 45 })).fog).toBe(km);
-  expect(sceneWeather(weather({ code: 48, visibility: 20_000 })).fog).toBe(km);
-  // A lower visibility still thickens it.
-  expect(sceneWeather(weather({ code: 45, visibility: 150 })).fog).toBe(1);
+  // Forecast visibility overrides the fog code when view distance is higher or lower.
+  expect(sceneWeather(weather({ code: 48, visibility: 20_000 })).fog).toBe(0);
+  expect(sceneWeather(weather({ code: 45, visibility: 3000 })).fog).toBe(
+    sceneWeather(weather({ visibility: 3000 })).fog,
+  );
+  expect(sceneWeather(weather({ code: 45, visibility: 150 })).fog).toBe(
+    sceneWeather(weather({ visibility: 150 })).fog,
+  );
   expect(sceneWeather(weather({ code: 3 })).fog).toBe(0);
 });
 
@@ -249,7 +257,7 @@ test("the lens changes only where it would show: a tenth of a percent is the sam
 const ALL = sceneWeather(
   weather({
     code: 96,
-    visibility: 200,
+    visibility: 50,
     dry: 0,
     snowDepth: 0.05,
     snowfall: 3,

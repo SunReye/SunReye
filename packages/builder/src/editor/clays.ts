@@ -4,10 +4,20 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws the materials made. */
 import type { MeshStandardMaterial } from "three";
 import { clay, roofing } from "../scene/materials.ts";
+import { weatherFinish } from "../scene/weathered.ts";
 import { finished } from "./finished.ts";
 
+export interface RoofWeather {
+  readonly wet: number;
+  readonly snow: boolean;
+}
+
 export class Clays {
-  readonly #kept = new Map<string, MeshStandardMaterial>();
+  readonly #kept = new Map<
+    string,
+    { readonly material: MeshStandardMaterial; readonly roof: boolean }
+  >();
+  #weather: RoofWeather = { wet: 0, snow: false };
 
   /** The finish of a roof face or a wall, faded or full, in `tint` where it has a colour of its
    * own. */
@@ -18,17 +28,28 @@ export class Clays {
     const key = `${roof ? "roof" : "wall"}|${faded ? "faded" : "full"}|${tint ?? ""}`;
     const kept = this.#kept.get(key);
 
-    if (kept !== undefined) return kept;
+    if (kept !== undefined) return kept.material;
 
     const paint = roof ? roofing : clay;
     const made = finished(() => paint(tint), { wall: !roof, faded });
 
-    this.#kept.set(key, made);
+    if (roof && (this.#weather.wet > 0 || this.#weather.snow)) weatherFinish(made, this.#weather);
+
+    this.#kept.set(key, { material: made, roof });
 
     return made;
   }
 
+  /** Darkens roof finishes while wet and whitens them under lying snow (ADR 23). */
+  weather(next: RoofWeather): void {
+    this.#weather = next;
+
+    for (const { material, roof } of this.#kept.values()) {
+      if (roof) weatherFinish(material, next);
+    }
+  }
+
   dispose(): void {
-    for (const finish of this.#kept.values()) finish.dispose();
+    for (const { material } of this.#kept.values()) material.dispose();
   }
 }

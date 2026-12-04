@@ -2,6 +2,7 @@
 // shape which the consumer fills (ADR 25), and what the plant reads then. Pure.
 import { smoothstep } from "./colour.ts";
 import {
+  DRY,
   exact,
   fogAt,
   type Falling,
@@ -9,6 +10,8 @@ import {
   type Plant,
   type SceneWeather,
 } from "./weather.ts";
+
+export { DRY, type Plant, type SceneWeather };
 
 /** What is known of an instant's weather; null where nothing stored covers it. */
 export interface Weather {
@@ -93,9 +96,9 @@ const SUN = 10;
 const NOTHING = 0.05;
 
 function fogOf({ code, visibility }: Weather): number {
-  const coded = codeKind(code) === "fog" ? FOG_CODE_METRES : Infinity;
+  const metres = visibility ?? (codeKind(code) === "fog" ? FOG_CODE_METRES : Infinity);
 
-  return fogAt(Math.min(visibility ?? Infinity, coded));
+  return fogAt(metres);
 }
 
 /**

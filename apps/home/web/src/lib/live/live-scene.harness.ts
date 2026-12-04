@@ -100,3 +100,25 @@ export function wiredHouse(wasm: Parameters<typeof openEngine>[0]): Wired {
     place: { id: place, device: 9 },
   };
 }
+
+/** `wiredHouse` plus a 15 m tree behind it and an unequipped bungalow to the east. */
+export function surroundedHouse(
+  wasm: Parameters<typeof openEngine>[0],
+  tree: readonly [number, number] = [0, -20],
+): string {
+  const wired = wiredHouse(wasm);
+  const engine = openEngine(wasm);
+
+  engine.load(wired.document);
+  made(engine, {
+    op: "add",
+    object: {
+      kind: "obstacle",
+      obstacle: { kind: "tree", crown: "broadleaf", height: 15, radius: 3 },
+    },
+    place: { ground: tree },
+  });
+  made(engine, { op: "placeTemplate", template: "bungalow", corner: [25, 15] });
+
+  return saved(engine);
+}

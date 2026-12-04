@@ -111,6 +111,21 @@ test("in Select the wheel zooms to the cursor in 3D and in the Plan camera, neve
   }
 });
 
+test("zooming beside the horizon in a side view keeps the plant in sight", () => {
+  const { editor, later } = bench(twoHouses());
+
+  editor.look("south");
+  later(600);
+
+  const before = shownAt(editor, ON_A);
+
+  wheel(editor, [400, 301], -120);
+
+  const after = shownAt(editor, ON_A);
+
+  expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(150);
+});
+
 test("in Rectangle the middle button and a drag with Space held pan the 3D camera, drawing nothing", () => {
   const { editor, calls } = bench(twoHouses());
 

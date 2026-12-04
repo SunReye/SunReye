@@ -19,7 +19,7 @@ import {
 import { Fade, finished, PLAIN } from "./finished.ts";
 import { Clays } from "./clays.ts";
 import { Glow } from "./glow.ts";
-import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
+import { ITEM_FINISHES, itemMaterials, weatherGround } from "./item-finishes.ts";
 import { ModuleDraw } from "./module-draw.ts";
 import { GroundLayers } from "./ground-layers.ts";
 import { isRoofItem } from "./roof-kinds.ts";
@@ -112,6 +112,13 @@ export class Model {
     if (dark && this.glow.on) this.glow.lay(this.#built());
 
     return changed;
+  }
+
+  /** Finishes roofs, ground surfaces and modules for `next` weather (ADR 23). */
+  weather(next: { readonly wet: number; readonly snow: boolean; readonly covered: boolean }): void {
+    this.#clays.weather(next);
+    weatherGround(this.#item, next);
+    this.modules.cover(next.covered);
   }
 
   /** Everything drawn at `share` of its own opacity, 0 to 1, so the aerial image shows through;
@@ -260,16 +267,11 @@ export class Model {
     return this.#face !== undefined && id !== this.#face && this.#onFace.get(id) !== this.#face;
   }
 
-  /** What the solid of `id` is drawn in: one material, which draws an item's runs alike, or an
-   * item's own for each run. */
   #materialOf(id: Id): MeshStandardMaterial | MeshStandardMaterial[] {
     if (this.#red.includes(id)) return this.#finishes.red;
 
     const surface = this.#surfaces.get(id);
-    const faded = this.#faded(id);
-    const tint = this.#tints.get(id);
-
-    const roof = surface === "roof";
+    const [faded, tint, roof] = [this.#faded(id), this.#tints.get(id), surface === "roof"];
 
     if (tint !== undefined || faded) return this.#clays.of(tint, { roof, faded });
 

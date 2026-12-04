@@ -4,7 +4,7 @@ import { daylight, theme } from "../../../../../../packages/builder/src/scene/li
 import { look } from "./probe.harness.ts";
 import { apart, mean, picture, post, SIDE } from "./studio-pixels.harness.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
-import { DRY } from "../../../../../../packages/builder/src/scene/weather.ts";
+import { DRY, fogAt } from "../../../../../../packages/builder/src/scene/weather.ts";
 
 let studio: Studio | undefined;
 
@@ -29,8 +29,9 @@ test("fog softens ambient occlusion and hides it entirely at the fog limit", () 
     return picture(opened);
   };
 
+  const dense = fogAt(200);
   const clear = apart(draw(0, true), draw(0, false));
-  const veiled = apart(draw(1, true), draw(1, false));
+  const veiled = apart(draw(dense, true), draw(dense, false));
 
   expect(clear).toBeGreaterThan(1.5);
   expect(veiled).toBeGreaterThan(0.2);
@@ -45,7 +46,7 @@ test("fog softens ambient occlusion and hides it entirely at the fog limit", () 
   camera.position.y = 60;
   camera.fov = (360 * Math.atan(Math.tan(Math.PI / 9) / 2)) / Math.PI;
   camera.updateProjectionMatrix();
-  expect(apart(draw(1, true), draw(1, false))).toBeLessThan(0.2);
+  expect(apart(draw(dense, true), draw(dense, false))).toBeLessThan(0.2);
 });
 
 /** Three rows of identical stripes on screen, at the same depth or spaced by `separation`. */

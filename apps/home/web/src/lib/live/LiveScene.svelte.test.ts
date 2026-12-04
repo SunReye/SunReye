@@ -50,12 +50,12 @@ test("under reduced motion the scene shows without a fade", async () => {
 });
 
 /** What the chips are made from: one string of three modules on the wired house's inverter. */
-function factsOf(wired: Wired, values: Live3d["values"]): Omit<Live3d, "objects"> {
+function factsOf(wired: Wired, values: Live3d["values"], name = "Süd"): Omit<Live3d, "objects"> {
   return {
     strings: [
       {
         id: 11,
-        name: "Süd",
+        name,
         datasheet: DATASHEET,
         device: 1,
         input: 1,
@@ -121,6 +121,36 @@ test("tapping a chip opens its detail sheet", async () => {
   expect(onselect).toHaveBeenCalledWith("string-11");
 });
 
+test("a long string name fits on a phone and keeps its place as power changes", async () => {
+  await page.viewport(360, 780);
+  await cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+
+  const { rendered, wired } = await shown(LIVE);
+  const name = "Dach Süd am Wohnhaus und Module an der südlichen Terrassenüberdachung";
+
+  await rendered.rerender({ facts: factsOf(wired, LIVE, name) });
+
+  const chip = page.getByRole("button", { name: `${name}: Details` });
+  const label = chip.getByText(name, { exact: true });
+
+  await expect.element(label).toBeVisible();
+
+  expect(label.element().scrollWidth).toBeLessThanOrEqual(label.element().clientWidth);
+  const bounds = chip.element().getBoundingClientRect();
+
+  expect(bounds.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.right).toBeLessThanOrEqual(360);
+
+  const updated = { ...LIVE, "1": { ...LIVE["1"], "pv.string.power[11]": 1200 } };
+
+  await rendered.rerender({ facts: factsOf(wired, updated, name) });
+  await expect.element(chip.getByText("kW", { exact: true })).toBeVisible();
+
+  expect(chip.element().getBoundingClientRect().toJSON()).toEqual(bounds.toJSON());
+});
+
 test("a string without a live value has no chip: the scene never mixes a model into a reading", async () => {
   await shown({ [PLANT]: { "grid.power": 0 } });
 
@@ -136,4 +166,89 @@ test("a chip of an object in the scene hangs on a leader line, the house's on no
   const lines = page.getByRole("figure").element().querySelectorAll("svg line");
 
   expect(lines).toHaveLength(4);
+});
+
+test("zoom moves the leader's scene anchor while its chip stays fixed", async () => {
+  await cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  await shown(LIVE);
+
+  const chip = page.getByRole("button", { name: "Süd: Details" });
+
+  await expect.element(chip).toBeVisible();
+
+  const figure = page.getByRole("figure").element();
+  const canvas = figure.querySelector("canvas")!;
+  const leader = figure.querySelector("svg line")!;
+  const before = chip.element().getBoundingClientRect();
+  const anchor = Number(leader.getAttribute("x1"));
+
+  canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: -600, cancelable: true }));
+  await expect.poll(() => Math.abs(Number(leader.getAttribute("x1")) - anchor)).toBeGreaterThan(16);
+
+  const after = chip.element().getBoundingClientRect();
+
+  expect([after.x, after.y]).toEqual([before.x, before.y]);
+});
+
+test("power and charge readings update without shifting the equipment chips", async () => {
+  await cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  const { rendered, wired } = await shown(LIVE);
+  const battery = page.getByRole("button", { name: "Batterie: Details" });
+  const inverter = page.getByRole("button", { name: "Wechselrichter: Details" });
+
+  await expect.element(battery).toBeVisible();
+  await expect.element(inverter).toBeVisible();
+
+  const before = inverter.element().getBoundingClientRect();
+
+  await rendered.rerender({
+    facts: factsOf(wired, { ...LIVE, "8": { "battery.power": 0, "battery.soc": 100 } }),
+  });
+  await expect.element(battery.getByText("100", { exact: true })).toBeVisible();
+
+  const after = inverter.element().getBoundingClientRect();
+
+  expect([after.x, after.y]).toEqual([before.x, before.y]);
+});
+
+test("current time, place and weather render cleanly without a viewport vignette mask", async () => {
+  const wired = wiredHouse(wasm);
+  const onready = vi.fn<() => void>();
+
+  await render(LiveScene, {
+    wasm,
+    document: wired.document,
+    facts: factsOf(wired, LIVE),
+    place: { latitude: 52.5, longitude: 13.4 },
+    now: Date.parse("2026-12-04T06:50:00Z"),
+    weather: {
+      cloud: 0.9,
+      code: 45,
+      precipitation: 0,
+      snowfall: 0,
+      snowDepth: 0,
+      visibility: 300,
+      wind: 2,
+      windDirection: 90,
+      celsius: 3,
+      humidity: 95,
+      ghi: 10,
+      clearSkyIndex: null,
+      dry: null,
+    },
+    top: 0,
+    onready,
+  });
+
+  await settle(() => onready.mock.calls.length > 0);
+  await expect.element(page.getByRole("button", { name: "Süd: Details" })).toBeVisible();
+
+  const stage = page.getByRole("figure").element().querySelector(".stage");
+
+  expect(stage).not.toBeNull();
+  expect(getComputedStyle(stage!).maskImage).toBe("none");
 });

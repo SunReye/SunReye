@@ -1,6 +1,7 @@
 import type { Lens } from "./lens.ts";
 import { DEPTH_METRES, depthDefines } from "./depth-metres.ts";
 import {
+  Box3,
   type DepthTexture,
   HalfFloatType,
   MathUtils,
@@ -17,6 +18,8 @@ import { FOCUS_MODEL, type Focus, type FocusFrame } from "./focus-shader.ts";
 import { VERTEX } from "./lens-shaders.ts";
 
 export type { Focus, FocusFrame } from "./focus-shader.ts";
+
+export type FocusPoint = readonly [number, number, number];
 
 const PREFILTER = `
   varying vec2 vUv;
@@ -100,6 +103,9 @@ export class FocusPass extends Pass {
   readonly #uniforms;
   readonly #centre = new Vector3();
   readonly #point = new Vector3();
+  readonly #depthAxis = new Vector3();
+  #radius = 10;
+  #subject: { readonly centre: Vector3; readonly halfSize: Vector3 } | undefined;
 
   constructor(
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- read each frame.
@@ -121,6 +127,7 @@ export class FocusPass extends Pass {
       cameraNear: { value: camera.near },
       cameraFar: { value: camera.far },
       focusDepth: { value: 1 },
+      focusHalfDepth: { value: 2.5 },
       focusY: { value: 0.5 },
       plotRadius: { value: 10 },
       maxBlur: { value: new Vector2() },
@@ -165,13 +172,34 @@ export class FocusPass extends Pass {
 
   frame(centre: Readonly<Vector3>, radius: number): void {
     this.#centre.set(centre.x, centre.y, centre.z);
-    this.#uniforms.plotRadius.value = radius;
+    this.#radius = radius;
+  }
+
+  subject(corners: readonly FocusPoint[]): void {
+    if (corners.length === 0) return;
+
+    const box = new Box3().setFromPoints(corners.map((at) => new Vector3(...at)));
+
+    this.#subject = {
+      centre: box.getCenter(new Vector3()),
+      halfSize: box.getSize(new Vector3()).multiplyScalar(0.5),
+    };
   }
 
   fit(width: number, height: number): void {
     const pixels = Math.min(Math.min(width, height) * 0.045, 16);
 
     this.#uniforms.maxBlur.value.set(pixels / Math.max(width, 1), pixels / Math.max(height, 1));
+  }
+
+  /** The depth interval of the plant's box, projected along the current camera's view axis. */
+  #halfDepth(): number {
+    if (this.#subject === undefined) return this.#radius * 0.25;
+
+    const { x, y, z } = this.#depthAxis.setFromMatrixColumn(this.#camera.matrixWorld, 2);
+    const { halfSize } = this.#subject;
+
+    return Math.abs(x) * halfSize.x + Math.abs(y) * halfSize.y + Math.abs(z) * halfSize.z;
   }
 
   /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws with them. */
@@ -181,9 +209,14 @@ export class FocusPass extends Pass {
     read: WebGLRenderTarget,
   ): void {
     const camera = this.#camera;
-    const point = this.#point.copy(this.#centre).applyMatrix4(camera.matrixWorldInverse);
+
+    const point = this.#point
+      .copy(this.#subject?.centre ?? this.#centre)
+      .applyMatrix4(camera.matrixWorldInverse);
 
     this.#uniforms.focusDepth.value = Math.max(camera.near, -point.z);
+    this.#uniforms.focusHalfDepth.value = this.#halfDepth();
+    this.#uniforms.plotRadius.value = Math.max(5, this.#subject?.halfSize.length() ?? this.#radius);
     this.#uniforms.focusY.value = MathUtils.clamp(
       (point.applyMatrix4(camera.projectionMatrix).y + 1) / 2,
       0,
@@ -200,6 +233,7 @@ export class FocusPass extends Pass {
       tiltShift: this.#uniforms.tiltShift.value,
       depthOfField: this.#uniforms.depthOfField.value,
       focusDepth: this.#uniforms.focusDepth.value,
+      focusHalfDepth: this.#uniforms.focusHalfDepth.value,
       focusY: this.#uniforms.focusY.value,
       plotRadius: this.#uniforms.plotRadius.value,
       blurPixels: this.#uniforms.maxBlur.value.x * write.width,

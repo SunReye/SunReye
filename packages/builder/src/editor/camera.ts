@@ -195,8 +195,7 @@ function nearestOn({ origin, direction }: Ray, point: Vec3): Vec3 {
 /** `camera` zoomed by `factor`, under 1 nearer, keeping what `ray` points at where it shows: the
  * ground it meets in perspective, else its point level with the target. */
 export function zoomed(camera: Camera, ray: Ray, factor: number): Camera {
-  const ground = camera.orthographic === true ? undefined : groundOf(ray);
-  const anchor = ground ?? nearestOn(ray, camera.target);
+  const anchor = zoomAnchor(camera, ray);
   const distance = Math.min(REACH[1], Math.max(REACH[0], camera.distance * factor));
   const by = distance / camera.distance;
 
@@ -205,6 +204,19 @@ export function zoomed(camera: Camera, ray: Ray, factor: number): Camera {
     distance,
     target: add(anchor, scaled(add(camera.target, scaled(anchor, -1)), by)),
   };
+}
+
+/** Use the ground locally and ease to the target's depth as the ray skims the horizon. */
+function zoomAnchor(camera: Camera, ray: Ray): Vec3 {
+  const near = nearestOn(ray, camera.target);
+  const ground = camera.orthographic === true ? undefined : groundOf(ray);
+
+  if (ground === undefined) return near;
+
+  const depth = dot(add(ground, scaled(ray.origin, -1)), ray.direction);
+  const weight = Math.max(0, Math.min(1, 3 - depth / camera.distance));
+
+  return add(near, scaled(add(ground, scaled(near, -1)), weight));
 }
 
 /** Where `ray` meets the ground; none where it does not. */
@@ -219,6 +231,20 @@ const middleOf = ([a, b]: readonly [Pixel, Pixel]): Pixel => [(a[0] + b[0]) / 2,
 /** How far apart two fingers are; never none, so a ratio of two stays finite. */
 const spreadOf = ([a, b]: readonly [Pixel, Pixel]): number =>
   Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+
+/** `camera` zoomed by `factor`, under 1 nearer, keeping its orbit `target` fixed. */
+export function zoomedIn(camera: Camera, factor: number): Camera {
+  return { ...camera, distance: Math.min(REACH[1], Math.max(REACH[0], camera.distance * factor)) };
+}
+
+/** `camera` pinched from `from` to `to`, zooming about its fixed `target` without panning. */
+export function pinchedIn(
+  camera: Camera,
+  from: readonly [Pixel, Pixel],
+  to: readonly [Pixel, Pixel],
+): Camera {
+  return zoomedIn(camera, spreadOf(from) / spreadOf(to));
+}
 
 /** `camera` after two fingers on its `canvas` moved from `from` to `to`: what was under their
  * middle follows it, and the scene grows as they spread. */

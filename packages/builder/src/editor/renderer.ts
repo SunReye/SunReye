@@ -1,12 +1,7 @@
-// The editor's renderer (ADR 35 *Rendering* and *Look*, #908, #930, #939): the engine's meshes
-// drawn in the studio's light, each under its element's id and replaced only when an answer names
-// it; what the controller shows beside the model (handles, rings, outlines, drawings) is drawn
-// after it, in no shade of it. It draws one frame after a change, never more than the frame limit
-// allows, and none without one, then Ultra's refining burst on the picture it settled on, but not
-// while a drag runs; it holds nothing the controller needs. A scene shown parks the connected cars
-// on their places (#951).
+// Draws the engine's meshes and then the editor's overlays (ADR 35). Changes ask for a frame,
+// with Ultra's refining burst once the picture settles. The renderer holds no editor state.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
-import type { Answer, Id } from "@sunreye/scene";
+import type { Answer, Id, Sun } from "@sunreye/scene";
 import { frameOf, type Canvas, type Corners, type Vec3 } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
@@ -15,9 +10,9 @@ import { FlowDraw, type Flowing, type Pacer } from "./flow-draw.ts";
 import { Marks, type Look, type Mapped } from "./marks.ts";
 import { Model } from "./model.ts";
 import { Parking, type Baking, type Garaged } from "./parking.ts";
-import { Stage } from "./stage.svelte.ts";
+import { Stage, type Weather } from "./stage.svelte.ts";
 
-export type { Corners, Flowing, Look };
+export type { Corners, Flowing, Look, Weather };
 
 export { fannedAerial, type Aerials } from "./aerials.ts";
 
@@ -35,52 +30,42 @@ export class Renderer {
   readonly #lens = new Lens();
   readonly #model = new Model();
   readonly #handles = new Handles();
-  /** The irradiance maps as last given (ADR 37, #1001), drawn again with each answer. */
   #sighted: Mapped | undefined;
   readonly #drawings = new Drawings();
-  /** The flow lines: as they stand in the editor, moving with the live power on a scene shown. */
   readonly #flows: FlowDraw;
   readonly #marks = new Marks(this.#model.solids, this.#model.modules, [
     this.#drawings.group,
     this.#handles.group,
   ]);
-  /** What the mode showed last: drawings are drawn again with it after an answer. */
   #traced: Look["traced"];
-  /** The time slider's sun the studio was last lit from. */
   #sun: NonNullable<Look["time"]>["sun"] | undefined;
-  /** The weather and whether anything was selected, as last lit. */
   #weathered: readonly [Look["weather"], boolean] | undefined;
   #line: Look["line"];
-  /** A refusal's ids and the modules a Wire drag crossed past the limit, red together. */
   #reds: Reds = { red: NONE, past: NONE, both: NONE };
   readonly #parking: Parking;
-
-  /** The frame asked for, until it is drawn. */
+  readonly #edited: boolean;
+  #pinnedSky = false;
   #asked: number | undefined;
-  /** While a drag runs: its next preview is due, and the picture it stands on is not refined. */
   #dragging = false;
 
-  /** A renderer on `canvas`: of a scene `edited`, or of one only shown, which is drawn under
-   * the camera effects the editor leaves off (ADR 32 *Editor look*), its flow lines moving with
-   * the live power at the pace of `use`, what judges their loop. */
+  /** A renderer on `canvas`: of a scene `edited`, or of one only shown, under camera effects. */
   constructor(canvas: HTMLCanvasElement, use: "edited" | Pacer = "edited") {
-    const edited = use === "edited";
+    this.#edited = use === "edited";
+    this.#flows = use === "edited" ? new FlowDraw() : new FlowDraw(undefined, use);
 
-    this.#flows = edited ? new FlowDraw() : new FlowDraw(undefined, use);
-
-    // Shown, a line rests until the first live tick says otherwise.
-    if (!edited) this.#flows.live(new Map(), false);
+    if (!this.#edited) this.#flows.live(new Map(), false);
 
     this.#stage = new Stage(
       canvas,
       this.#lens.aim(),
-      edited,
+      this.#edited,
       () => {
+        if (this.#stage !== undefined) this.#model.weather(this.#stage.drawn);
+
         this.#ask();
       },
       () => this.#dragging,
     );
-    // Over the model rather than in it: out of its shadows and its occlusion (ADR 35 Look).
     this.#stage.studio.scene.add(
       this.#model.group,
       this.#model.glow.spill,
@@ -110,6 +95,10 @@ export class Renderer {
     this.#drawings.draw(this.#model.solids.values(), this.#traced);
     this.#marks.trace();
     this.#ask();
+  }
+
+  subject(corners: readonly Vec3[]): void {
+    this.#stage.studio.subject(corners);
   }
 
   /** What an occlusion bake reads and draws on (ADR 35); `shown` says a bake is drawn, or not. */
@@ -185,7 +174,9 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
-    this.#daylit(look);
+
+    if (!this.#pinnedSky) this.#daylit(look);
+
     this.#marks.mapped(look.mapped === true);
     this.#model.paint(this.#redOf(look), look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
@@ -221,20 +212,21 @@ export class Renderer {
     if (this.#flows.live(states, still)) this.#ask();
   }
 
-  /** Lights each module of `lit` in the solar colour by its light, 0 to 1, over the body's own;
-   * a module it leaves out is the body's own. */
-  glow(lit: ReadonlyMap<Id, number>): void {
-    this.#model.modules.light(lit);
+  /** Lights each module of `lit` in solar amber; eases over 400 ms on the dashboard unless `instant`. */
+  glow(lit: ReadonlyMap<Id, number>, instant = false): void {
+    if (this.#model.modules.ease(lit, performance.now(), instant || this.#edited)) this.#ask();
+  }
+
+  /** Lights a read-only scene for `sun` and `weather`, easing between updates unless `instant`. */
+  sky(sun: Sun | undefined, weather?: Weather, share: number | null = null, instant = false): void {
+    this.#pinnedSky = true;
+
+    if (!this.#stage.sky(sun, weather, share, performance.now(), instant || this.#edited)) return;
+
+    this.#syncModelSky();
     this.#ask();
   }
 
-  /** The corners of the box round what the model draws; none while it draws nothing. */
-  extent(): readonly Vec3[] | undefined {
-    return this.#stage.extent(this.#model.group);
-  }
-
-  /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
-   * quality's. */
   resize({ width, height }: Canvas): void {
     this.#stage.studio.setSize(width, height);
     this.#lens.resize(width / height);
@@ -253,9 +245,6 @@ export class Renderer {
     this.#stage.dispose();
   }
 
-  /** Lights the studio from the time slider's sun under the instant's weather, once it lights the
-   * studio, else from the fixed afternoon; picking leaves out what blurs. A light that did not
-   * change is not set again. */
   #daylit({ time, weather, selection = NONE }: Look): void {
     const sun = time?.lit === true ? time.sun : undefined;
     const exactly = selection.length > 0;
@@ -269,14 +258,18 @@ export class Renderer {
     const day = this.#stage.sun(sun, weather && { weather: weather.weather, exactly });
 
     this.#model.light(sun === undefined ? 0 : day.lamps);
+    this.#model.weather(this.#stage.drawn);
   }
 
-  /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
+  #syncModelSky(): void {
+    this.#model.light(this.#stage.lamps);
+    this.#model.weather(this.#stage.drawn);
+  }
+
   #ask(): void {
     this.#stage.rest();
 
-    // The weather loop draws every frame while it runs, a change with it.
-    if (this.#stage.looping) return;
+    if (this.#stage.looping && !this.#model.modules.easing && !this.#stage.easing) return;
 
     this.#asked ??= requestAnimationFrame((now) => {
       this.#asked = undefined;
@@ -288,10 +281,15 @@ export class Renderer {
       }
 
       const moving = this.#flows.advance(now);
+      const glowing = this.#model.modules.advance(now);
+      const wasEasingSky = this.#stage.easing;
+      const easingSky = this.#stage.advanceSky(now);
 
-      this.#stage.draw();
+      if (wasEasingSky) this.#syncModelSky();
 
-      if (moving) this.#ask();
+      if (!this.#stage.looping) this.#stage.draw();
+
+      if (moving || glowing || easingSky) this.#ask();
     });
   }
 }

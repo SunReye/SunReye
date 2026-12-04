@@ -17,7 +17,7 @@ export interface Opened {
   /** What the studio is to draw now: read in an effect, it follows the choice and the tier. */
   readonly look: () => Look;
   /** Follows this browser's 3D quality and focus settings. */
-  readonly follow: (editing: boolean) => void;
+  readonly follow: () => void;
   /** An occlusion bake is drawn, or no longer: live occlusion is off while it is, at every
    * level and tier (ADR 35 *Occlusion bake*). */
   readonly bake: (shown: boolean) => void;
@@ -47,14 +47,19 @@ export function openStudio(
   canvas: HTMLCanvasElement,
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
   camera: Lens,
+  editing: boolean,
 ): Opened {
   // Untracked: a caller's effect makes the studio once, and its own follows the look.
-  const studio = new Studio(canvas, camera, (gpu) =>
-    untrack(() => {
-      quality.see(gpu);
+  const studio = new Studio(
+    canvas,
+    camera,
+    (gpu) =>
+      untrack(() => {
+        quality.see(gpu);
 
-      return look();
-    }),
+        return look();
+      }),
+    editing,
   );
 
   let baked = $state(false);
@@ -67,7 +72,7 @@ export function openStudio(
   return {
     studio,
     look,
-    follow(editing) {
+    follow() {
       studio.follow(baked ? { ...look(), occlusion: false } : look());
       studio.focus(editing ? { tiltShift: false, depthOfField: false } : focusEffects);
     },

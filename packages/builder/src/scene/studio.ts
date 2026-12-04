@@ -1,6 +1,4 @@
-// The studio the scene is drawn in (ADR 20 Look): renderer, sun and moon, sky environment, a
-// backdrop in the page colour, a floor that fades into it, and the passes its 3D quality asks for.
-// It draws only when asked: the loop is the weather's (ADR 23 "Motion"), and not the studio's.
+// The scene's lighting, backdrop, and render passes (ADR 20). Only weather drives a loop (ADR 23).
 import {
   type Color,
   DirectionalLight,
@@ -17,7 +15,7 @@ import { toThree } from "./vector.ts";
 import { Environment } from "./environment.ts";
 import { Fall } from "./falling.ts";
 import type { Daylight, Theme } from "./light.ts";
-import { Passes, type Focus } from "./passes.ts";
+import { Passes, type Focus, type FocusPoint } from "./passes.ts";
 import { EMPTY, Plot } from "./plot.ts";
 import { gpuOf, type Look } from "./quality.ts";
 import { shade, shadowFor, soften } from "./sun-shadow.ts";
@@ -33,7 +31,7 @@ export class Studio {
   /** A faint sky and ground bounce on top of the image-based light; at night, the sky itself. */
   readonly #fill = new HemisphereLight();
   readonly #environment: Environment;
-  readonly #plot = new Plot();
+  readonly #plot: Plot;
   /** Rain and snow in the air: the studio's own, like the floor, and no part of what is built. */
   readonly #fall = new Fall();
   /** The plot's centre in three.js's frame and its radius in metres. */
@@ -50,8 +48,10 @@ export class Studio {
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
     camera: PerspectiveCamera | OrthographicCamera,
     look: (gpu: string | null) => Look,
+    editing = false,
   ) {
     this.#camera = camera;
+    this.#plot = new Plot(editing);
     this.renderer = new WebGLRenderer({
       canvas,
       // The scene is antialiased in its own target (passes.ts); the canvas takes the picture alone.
@@ -103,7 +103,6 @@ export class Studio {
     this.#plot.floor.visible = drawn;
   }
 
-  /** Whether the ambient-occlusion pass runs. */
   get occlusion(): boolean {
     return this.#passes.occlusion;
   }
@@ -114,12 +113,10 @@ export class Studio {
     return this.#look;
   }
 
-  /** Device pixels drawn per CSS pixel. */
   get pixelRatio(): number {
     return Math.min(window.devicePixelRatio, this.#look.pixelRatio);
   }
 
-  /** The sun's shadow map, in texels a side. */
   get shadowMap(): number {
     return this.#sun.shadow.mapSize.x;
   }
@@ -196,6 +193,11 @@ export class Studio {
   focus(effects: Focus): void {
     this.#fall.afterFocus(effects.depthOfField || effects.tiltShift, this.scene);
     this.#passes.focus(effects);
+  }
+
+  // fallow-ignore-next-line unused-class-member -- the renderer calls through the stage's studio.
+  subject(corners: readonly FocusPoint[]): void {
+    this.#passes.subject(corners);
   }
 
   /** Rain or snow in the air (ADR 23): `sparse` for the lite tier's thin field, null for none.

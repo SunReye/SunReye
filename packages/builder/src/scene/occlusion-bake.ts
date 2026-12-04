@@ -44,6 +44,8 @@ export interface Meshes {
   readonly receivers: readonly Mesh[];
   /** What darkens the receivers and takes no bake of its own: the modules, the trim. */
   readonly occluders: readonly Mesh[];
+  /** Receivers that lie flat on the ground and never darken it (ground surfaces, car places). */
+  readonly unoccluding?: ReadonlySet<Mesh>;
 }
 
 /** Where each surface lies in the map(s): what a view needs to apply a bake of these meshes. */
@@ -101,13 +103,17 @@ export const SCENE: Laying = { side: BAKE_SIDE, ground: GROUND_SIDE, margin: REA
 
 /** Lays the map(s) out over `meshes` and the ground under them, three's own unwrap at its lightmap
  * setting. Throws where the charts do not fit. Reads the meshes, changes none. */
-export function atlas(
-  { receivers, occluders }: Meshes,
-  { side, ground: groundSide, margin }: Laying = SCENE,
-): Atlas {
-  const darkening = trianglesOf([...receivers, ...occluders]);
-  const ground = groundOf(darkening, margin);
-  const triangles = new Float32Array([...darkening, ...trianglesOf([ground])]);
+function occluding({ receivers, occluders, unoccluding }: Meshes, footprint: Float32Array) {
+  if (unoccluding === undefined || unoccluding.size === 0) return footprint;
+
+  return trianglesOf([...receivers.filter((mesh) => !unoccluding.has(mesh)), ...occluders]);
+}
+
+export function atlas(meshes: Meshes, { side, ground: groundSide, margin }: Laying = SCENE): Atlas {
+  const { receivers, occluders } = meshes;
+  const footprint = trianglesOf([...receivers, ...occluders]);
+  const ground = groundOf(footprint, margin);
+  const triangles = new Float32Array([...occluding(meshes, footprint), ...trianglesOf([ground])]);
 
   try {
     if (groundSide !== undefined) {
@@ -162,11 +168,9 @@ function unwrap(meshes: readonly Mesh[], resolution: number): Unwrapped {
   };
 }
 
-/** A plane at height 0 under `triangles`, past their footprint by `margin` on each side: from the
- * corners themselves, never a bounding box three.js may have kept from before. */
+/** A plane at height 0 under `triangles`, past their footprint by `margin` on each side. */
 function groundOf(triangles: Float32Array, margin: number): Mesh {
   const box = new Box3().setFromArray(triangles);
-
   const size = box.getSize(new Vector3());
   const centre = box.getCenter(new Vector3());
 
@@ -240,22 +244,17 @@ async function bakeSplit(
   const onPass = tracker(buildingPasses + groundPasses, options?.onProgress);
   const signal = options?.signal;
   const groundPlace = laid.places[laid.receivers.length] ?? new Matrix4();
+  const base = { rays: RAYS, signal, onPass };
+  const buildingOpts = { ...base, passes: passesOf(laid.side), side: laid.side };
+  const groundOpts = { ...base, passes: groundPasses, side: groundSide };
+  const map = await traceMap(renderer, surfacesOf(laid.receivers, laid.places), bvh, buildingOpts);
 
-  const map = await traceMap(renderer, surfacesOf(laid.receivers, laid.places), bvh, {
-    rays: RAYS,
-    passes: passesOf(laid.side),
-    side: laid.side,
-    signal,
-    onPass,
-  });
-
-  const ground = await traceMap(renderer, [{ geometry: laid.ground, place: groundPlace }], bvh, {
-    rays: RAYS,
-    passes: groundPasses,
-    side: groundSide,
-    signal,
-    onPass,
-  });
+  const ground = await traceMap(
+    renderer,
+    [{ geometry: laid.ground, place: groundPlace }],
+    bvh,
+    groundOpts,
+  );
 
   return { map, ground };
 }
@@ -280,6 +279,7 @@ export async function bake(
 
     const total = passesOf(laid.side);
     const surfaces = surfacesOf([...laid.receivers, laid.ground], laid.places);
+    const onPass = tracker(total, options?.onProgress);
 
     return {
       map: await traceMap(renderer, surfaces, bvh, {
@@ -287,7 +287,7 @@ export async function bake(
         passes: total,
         side: laid.side,
         signal: options?.signal,
-        onPass: tracker(total, options?.onProgress),
+        onPass,
       }),
     };
   } finally {

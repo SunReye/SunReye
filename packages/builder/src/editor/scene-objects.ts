@@ -25,6 +25,69 @@ export interface SceneObjects {
 
 const EQUIPMENT: ReadonlySet<string> = new Set(["inverter", "battery", "meter", "wallbox", "grid"]);
 
+/** The structural meshes of a building: walls, roofs, chimneys and balconies, never obstacles,
+ * fences or ground surfaces. */
+const BUILDING_MESHES: ReadonlySet<string> = new Set(["face", "edge", "roofChimney", "balcony"]);
+
+/** The plant's own buildings: those carrying modules or an equipment object of the plant; every
+ * building where none carries either. */
+function plantBuildings(
+  elements: readonly Element[],
+  plant: ReadonlySet<number> | undefined,
+): ReadonlySet<Id> {
+  const all = new Set(elements.flatMap(({ id, kind }) => (kind === "building" ? [id] : [])));
+
+  const equipped = new Set(
+    elements.flatMap(({ kind, building, device }) =>
+      all.has(building) &&
+      (kind === "module" ||
+        (EQUIPMENT.has(kind) && (plant === undefined || device === undefined || plant.has(device))))
+        ? [building]
+        : [],
+    ),
+  );
+
+  return equipped.size > 0 ? equipped : all;
+}
+
+/** Unique rounded 3D vertices from `meshes`, avoiding duplicate projections of shared corners. */
+function uniquePoints(meshes: ReadonlyMap<Id, { readonly positions: Float32Array }>): Vec3[] {
+  const seen = new Set<string>();
+  const points: Vec3[] = [];
+
+  for (const { positions } of meshes.values()) {
+    for (let at = 0; at + 2 < positions.length; at += 3) {
+      const point: Vec3 = [positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0];
+      const key = `${Math.round(point[0] * 100)},${Math.round(point[1] * 100)},${Math.round(point[2] * 100)}`;
+
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      points.push(point);
+    }
+  }
+
+  return points;
+}
+
+/** The corners of the plant's own buildings, excluding trees, fences, ground surfaces and
+ * unequipped neighbour buildings: chips stack tightly around the house itself. */
+export function houseOf(
+  engine: Pick<Engine, "elements" | "read">,
+  plant?: ReadonlySet<number>,
+): readonly Vec3[] {
+  const elements = engine.elements();
+  const buildings = plantBuildings(elements, plant);
+
+  const ids = elements.flatMap(({ id, kind, building }) =>
+    buildings.has(building) && BUILDING_MESHES.has(kind) ? [id] : [],
+  );
+
+  const reading = ids.length === 0 ? undefined : engine.read(ids);
+
+  return reading === undefined || "refused" in reading ? [] : uniquePoints(reading.meshes);
+}
+
 /** The middle of a panel: its corner and half its across and up; none where it has no place. */
 function halved({
   corner,

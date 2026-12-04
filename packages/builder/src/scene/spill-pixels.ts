@@ -2,37 +2,25 @@
 // and no DOM.
 import type { Pixels } from "./pixels.ts";
 
+/** Where the spill is brightest, as a share of its depth from the edge nearest the wall. */
+const PEAK = 0.25;
+
 const SIZE = 64;
 
 /** A lit room's warm light, as sRGB. */
 const WARM = [255, 196, 120] as const;
 
-/** How far the spill reaches past a window's sides, as a share of the window's width, each side:
- * glow.ts lays the spill's quad so, and the light below fits it. */
-export const WIDER = 0.3;
-
-/** Where the light ends each side, as a share of the spill's half-width, at the wall and at its
- * far end; it fades over `SOFT` inside that. At the wall it is half bright at the window's own
- * edge, which lies at `0.5 / (0.5 + WIDER)` of the half-width, and wider out. */
-const SOFT = 0.4;
-const NEAR = 0.5 / (0.5 + WIDER) + SOFT / 2;
-const FAR = 0.98;
-
-const smooth = (t: number): number => {
-  const clamped = Math.min(1, Math.max(0, t));
-
-  return clamped * clamped * (3 - 2 * clamped);
-};
-
-/** How bright the spill is at a pixel, 0 to 1, as light (linear): brightest along the wall, where
- * the first row lies, about as wide as the window there, then widening as it fades out. */
+/** How bright the spill is at a pixel, 0 to 1, as light (linear): dark at both ends and sides so
+ * no hard edge shows, peaking softly a little way out from the wall, then widening as it fades. */
 function light(x: number, y: number): number {
   const away = y / (SIZE - 1);
-  const along = (1 - away) ** 2;
-  const half = NEAR + (FAR - NEAR) * away;
-  const off = Math.abs(x - SIZE / 2 + 0.5) / (SIZE / 2);
+  const tail = Math.min(1, (1 - away) / 0.4);
+  const bell = (away / PEAK) * Math.exp(1 - away / PEAK) * tail * tail * (3 - 2 * tail);
+  const half = 0.45 + 0.55 * away;
+  const side = Math.max(0, 1 - Math.abs(x - SIZE / 2 + 0.5) / (SIZE / 2) / half);
+  const cross = side * side * (3 - 2 * side);
 
-  return along * (1 - smooth((off - half + SOFT) / SOFT));
+  return bell * bell * cross * cross;
 }
 
 /** One channel of `srgb` at `lit` light, encoded back to sRGB as the map is read. Written out

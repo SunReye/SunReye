@@ -6,7 +6,7 @@ import { cdp, page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { SceneView, type Pixel, type SceneObjects, type Vec3 } from "@sunreye/builder";
 import { fetchWasm } from "@sunreye/builder/editor";
-import { HOUSE, wiredHouse } from "../live/live-scene.harness.ts";
+import { HOUSE, surroundedHouse, wiredHouse } from "../live/live-scene.harness.ts";
 import { playFrame, settle } from "../motion/clock.harness.ts";
 import { watched } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
@@ -234,4 +234,63 @@ test("the scene says where a point lands on its canvas, again each time the came
   await settle(() => onproject.mock.calls.length > told);
 
   expect(onproject.mock.calls.at(-1)?.[0]([0, 3, 0])).not.toEqual(first);
+});
+
+test("the house bounds exclude surrounding trees and unequipped neighbour buildings", async () => {
+  const onobjects = vi.fn<(found: SceneObjects) => void>();
+
+  await render(SceneView, {
+    wasm,
+    document: surroundedHouse(wasm),
+    label: "Das Haus",
+    kept: KEPT,
+    onobjects,
+  });
+  await settle(() => onobjects.mock.calls.length > 0);
+
+  const house = onobjects.mock.calls[0]?.[0].house ?? [];
+
+  expect(house.length).toBeGreaterThan(0);
+
+  const maxY = Math.max(...house.map(([, y]) => y));
+  const maxX = Math.max(...house.map(([x]) => x));
+  const minZ = Math.min(...house.map(([, , z]) => z));
+
+  // The plant's Satteldach rises to 7 m around x in [0, 10], z in [0, 8] (plus overhangs);
+  // neither the 15 m tree at z = -20 nor the bungalow at x = 25 may stretch its box.
+  expect(maxY).toBeLessThan(8);
+  expect(maxX).toBeLessThan(12);
+  expect(minZ).toBeGreaterThan(-5);
+});
+
+test("in the Hero, the camera frames and orbits around the plant's house center, even with a drifted kept view", async () => {
+  const drifted = { target: [40, 0, -30], azimuth: 45, elevation: 35, distance: 25 };
+
+  localStorage.setItem(
+    KEPT,
+    JSON.stringify({
+      main: { look: "3d", orbit: drifted, plan: { ...drifted, orthographic: true } },
+    }),
+  );
+
+  const onproject = vi.fn<(project: (at: Vec3) => Pixel | undefined) => void>();
+  const onready = vi.fn<() => void>();
+  const props = { wasm, document: surroundedHouse(wasm), label: "Das Haus", kept: KEPT };
+
+  await render(SceneView, { ...props, onproject, onready });
+  await settle(() => onready.mock.calls.length > 0);
+
+  const { width, height } = page.getByLabelText("Das Haus").element().getBoundingClientRect();
+
+  const nearMiddle = () => {
+    const at = onproject.mock.calls.at(-1)?.[0]([5, 3.5, 4]);
+
+    expect(Math.abs((at?.[0] ?? 0) - width / 2)).toBeLessThan(width * 0.1);
+    expect(Math.abs((at?.[1] ?? 0) - height / 2)).toBeLessThan(height * 0.1);
+  };
+
+  nearMiddle();
+  await drag();
+  await settle(() => localStorage.getItem(KEPT) !== null);
+  nearMiddle();
 });

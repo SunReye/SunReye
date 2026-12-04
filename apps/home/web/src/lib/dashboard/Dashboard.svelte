@@ -93,6 +93,7 @@
     {live}
     plant={values?.[PLANT]}
     plantStale={stale?.[PLANT]}
+    weather={day?.weather}
     onselect={onopen}
     class="h-[min(135vw,85svh)] min-h-[480px] min-w-0 sm:h-[68svh] overflow-hidden rounded-lg ring-1 ring-border/60 elevation-1 lg:h-auto lg:min-h-0"
   />

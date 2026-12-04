@@ -10,10 +10,10 @@ import { weathered } from "./weathered.ts";
  * off, so only the far ground melts into the page. */
 const CLEAR = { near: [4, 40], far: [16, 160] } as const;
 
-/** The nearest the weather's fog ends, as radii of the plot and metres past them: beyond the
- * plot's far side, 3.5 radii from the camera that frames it, so fog veils the house and never
- * hides it. */
-const VEILED = [4.5, 5] as const;
+/** The nearest the weather's fog ends, as radii of the plot and metres past them: just past the
+ * plot's far side (3.5 radii from the camera that frames it), so dense 50 m fog veils the house
+ * heavily without erasing it while remaining distinct from 200 m visibility. */
+const VEILED = [3.6, 5] as const;
 
 /** The share of the visibility at which linear fog is whole. Air takes a thing's contrast by
  * the distance's exponent, down to a fiftieth at the visibility (Koschmieder): a line from the
@@ -23,6 +23,7 @@ const WHOLE = 1 / Math.log(50);
 /** The floor fades into the page from four fifths of the plot's radius to twice it (ADR 35
  * *Look*). */
 const FADE = { start: 0.8, end: 2 } as const;
+const BUILDER_FADE = { start: 250, end: 1000 } as const;
 
 /** The radius of a plot nothing stands on yet, in metres: about a house's, so the floor an empty
  * scene shows is the place one will stand on. */
@@ -30,6 +31,7 @@ export const EMPTY = 7;
 
 export class Plot {
   #radius = EMPTY;
+  readonly #editing: boolean;
 
   readonly #fade = {
     centre: { value: new Vector2() },
@@ -48,8 +50,10 @@ export class Plot {
   /** Far ground and trees melt into its colour, the page's. */
   readonly fog = new Fog(0xffffff);
 
-  constructor() {
+  constructor(editing = false) {
+    this.#editing = editing;
     this.floor.name = "floor";
+    this.fit(0, 0, EMPTY);
   }
 
   /** Fits the floor's fade and the fog to the plot: its centre east and south, and its radius in
@@ -57,8 +61,14 @@ export class Plot {
   fit(east: number, south: number, radius: number): void {
     this.#radius = radius;
     this.#fade.centre.value.set(east, south);
-    this.#fade.start.value = radius * FADE.start;
-    this.#fade.end.value = radius * FADE.end;
+    this.#fade.start.value = Math.max(radius * FADE.start, this.#editing ? BUILDER_FADE.start : 0);
+    this.#fade.end.value = Math.max(radius * FADE.end, this.#editing ? BUILDER_FADE.end : 0);
+
+    const side = 2 * this.#fade.end.value;
+
+    this.floor.position.x = east;
+    this.floor.position.z = south;
+    this.floor.scale.set(side, side, 1);
     this.#reach();
   }
 

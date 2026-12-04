@@ -1,12 +1,14 @@
 <script lang="ts">
   // The glue crate's release build, which the SPA build makes first (ADR 2).
-  import type { LiveLines, Reader, SceneFailure } from "@sunreye/builder";
+  import type { LiveLines, Reader, SceneFailure, Weather } from "@sunreye/builder";
   import type { FlowLine } from "@sunreye/scene";
   import { fetchWasm } from "@sunreye/builder/canvas";
   import type { SceneLayout } from "./dashboard.ts";
   import type { Live3d } from "./labels.ts";
+  import { LiveSky, type SkyCore } from "./sky.svelte.ts";
 
   let {
+    core,
     layout,
     plant,
     locked,
@@ -16,11 +18,14 @@
     bodyBake,
     flows,
     facts,
+    halted = false,
+    weather,
     top,
     onselect,
     onready,
     onerror,
   }: {
+    core: SkyCore;
     layout: SceneLayout;
     /** The plant's devices by id, as they are read; none where they cannot be. The scene waits for
      * them, so that an equipment object of a device the plant lacks never shows. */
@@ -38,6 +43,10 @@
     flows: (lines: readonly FlowLine[]) => LiveLines;
     /** The live values the tints and the chips are made from. */
     facts: Omit<Live3d, "objects">;
+    /** Live stream is stalled or lost: tints step instead of easing (ADR 21). */
+    halted?: boolean;
+    /** Current weather read by the dashboard, if already available; falls back to `LiveSky`. */
+    weather?: Weather | undefined;
     /** Pixels at the top the chips leave free: the hero's headline. */
     top: number;
     /** Opens a chip's detail sheet. */
@@ -46,6 +55,9 @@
     onready: () => void;
     onerror: (reason: SceneFailure) => void;
   } = $props();
+
+  /** Tracks current time (every 15 min), plant location (admin) and stored weather (ADR 23, 35). */
+  const sky = new LiveSky(() => core);
 
   /** three.js and the engine: loaded once mounted. Null when either failed, which the hero is
    * told. */
@@ -82,6 +94,10 @@
         {bodyBake}
         {flows}
         {facts}
+        {halted}
+        place={sky.place}
+        now={sky.now}
+        weather={weather ?? sky.weather}
         {top}
         {onselect}
         {onready}

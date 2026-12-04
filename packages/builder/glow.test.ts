@@ -19,15 +19,36 @@ test("the spill draws after the studio floor: both are see-through, and three.js
   expect(new Glow().spill.renderOrder).toBeGreaterThan(floor.renderOrder);
 });
 
-// A pane a metre wide, 1 m to 2 m up a wall at z = 0, its sill standing 0.1 m out of the wall.
-const WINDOW: Answered = {
-  positions: new Float32Array([0, 1, 0, 1, 1, 0, 0, 2, 0, 1, 2, 0, 0, 1, 0.1, 1, 1, 0.1]),
-  indices: new Uint32Array([0, 1, 3, 0, 3, 2, 0, 1, 5, 0, 5, 4]),
-  finishes: [
-    { finish: "lit", count: 6 },
-    { finish: "frame", count: 6 },
-  ],
-};
+// A pane a metre wide, `sill` m to `sill + 1` m up a wall at z = 0, its sill 0.1 m out of the wall.
+function paneAt(sill: number): Answered {
+  return {
+    positions: new Float32Array([
+      0,
+      sill,
+      0,
+      1,
+      sill,
+      0,
+      0,
+      sill + 1,
+      0,
+      1,
+      sill + 1,
+      0,
+      0,
+      sill,
+      0.1,
+      1,
+      sill,
+      0.1,
+    ]),
+    indices: new Uint32Array([0, 1, 3, 0, 3, 2, 0, 1, 5, 0, 5, 4]),
+    finishes: [
+      { finish: "lit", count: 6 },
+      { finish: "frame", count: 6 },
+    ],
+  };
+}
 
 /** The spill's light as the GPU reads its map, linear, as a share of its brightest pixel: rows
  * from the edge nearest the wall out, columns across. */
@@ -61,54 +82,63 @@ function across(row: readonly number[]): number {
   return row.filter((value) => value >= top / 2).length / row.length;
 }
 
-/** Where the window lies across the spill: its share of the spill's width. */
-function windowShare(): number {
-  const glow = new Glow();
-
-  glow.learn(1, WINDOW);
-  glow.lay([]);
-
-  const position = glow.spill.geometry.getAttribute("position");
-  const xs = Array.from({ length: position.count }, (_, corner) => position.getX(corner));
-
-  return 1 / (Math.max(...xs) - Math.min(...xs));
-}
-
 const brightest = (rows: readonly (readonly number[])[]): number =>
   rows.findIndex((row) => row.includes(1));
 
-test("the spill starts at the wall under its window, brightest there", () => {
+function spanOf(sill: number) {
   const glow = new Glow();
 
-  glow.learn(1, WINDOW);
+  glow.learn(1, paneAt(sill));
   glow.lay([]);
 
   const position = glow.spill.geometry.getAttribute("position");
-  const out = Array.from({ length: position.count }, (_, corner) => position.getZ(corner));
+  const color = glow.spill.geometry.getAttribute("color");
+  const xs = Array.from({ length: position.count }, (_, corner) => position.getX(corner));
+  const zs = Array.from({ length: position.count }, (_, corner) => position.getZ(corner));
 
-  // The glass lies 1.2 cm out of its wall: the near edge is on the wall, where the light meets it.
-  expect(Math.min(...out)).toBeLessThan(0.02);
-  expect(brightest(seen())).toBe(0);
+  return {
+    count: position.count,
+    width: xs.length === 0 ? 0 : Math.max(...xs) - Math.min(...xs),
+    near: zs.length === 0 ? 0 : Math.min(...zs),
+    far: zs.length === 0 ? 0 : Math.max(...zs),
+    strength: color === undefined || color.count === 0 ? 0 : color.getX(0),
+  };
+}
+
+test("the spill falls at an angle from its sill: higher windows cast farther out, wider and fainter", () => {
+  const low = spanOf(0.5);
+  const high = spanOf(2);
+
+  expect(low.near).toBeGreaterThan(0.3);
+  expect(high.near).toBeGreaterThan(low.near);
+  expect(high.far - high.near).toBeGreaterThan(low.far - low.near);
+  expect(high.width).toBeGreaterThan(low.width);
+  expect(low.strength).toBeGreaterThan(high.strength);
+  expect(high.strength).toBeGreaterThan(0);
 });
 
-test("where it is brightest, the spill is about as wide as its window", () => {
-  const rows = seen();
-
-  expect(Math.abs(across(rows[brightest(rows)] ?? []) - windowShare())).toBeLessThan(0.05);
+test("an upper-story window from 3 m up spills no light directly onto the ground", () => {
+  expect(spanOf(3).count).toBe(0);
+  expect(spanOf(4.2).count).toBe(0);
 });
 
-test("the spill widens as it reaches out", () => {
+test("the spill peaks away from the wall and widens as it reaches out", () => {
   const rows = seen();
-  const near = rows[brightest(rows)] ?? [];
-  const far = rows[Math.round(rows.length * 0.6)] ?? [];
+  const peakRow = brightest(rows);
+
+  expect(peakRow).toBeGreaterThan(0);
+  expect(peakRow).toBeLessThan(rows.length / 2);
+
+  const near = rows[peakRow] ?? [];
+  const far = rows[Math.round(rows.length * 0.65)] ?? [];
 
   expect(across(far)).toBeGreaterThan(across(near));
 });
 
-/** The rim of `rows`: each row's two ends, and all of the last, the far end. */
+/** All four edges of `rows`: near, far, left and right. */
 const rimOf = (rows: readonly (readonly number[])[]): number[] =>
   rows.flatMap((row: readonly number[], y) =>
-    y === rows.length - 1 ? [...row] : [row[0] ?? 0, row.at(-1) ?? 0],
+    y === 0 || y === rows.length - 1 ? [...row] : [row[0] ?? 0, row.at(-1) ?? 0],
   );
 
 /** Every step between neighbouring pixels of `rows`, across and out. */
@@ -120,7 +150,7 @@ const stepsOf = (rows: readonly (readonly number[])[]): number[] =>
     ]),
   );
 
-test("the spill has no hard edge: dark at its sides and far end, and no step between neighbouring pixels", () => {
+test("the spill has no hard edge anywhere on its perimeter and no abrupt step between pixels", () => {
   const rows = seen();
 
   expect(Math.max(...rimOf(rows))).toBeLessThan(0.02);

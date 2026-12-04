@@ -44,13 +44,12 @@ test("the view bar holds the compass, the 3D/2D switch and the presets in 3D; in
 
   await expect.element(bar.getByRole("button", { name: "Kompass: Norden oben" })).toBeVisible();
   // Closed until asked for.
-  await expect.element(page.getByRole("menuitem", { name: "Isometrisch" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("dialog", { name: "Ansichten" })).not.toBeInTheDocument();
   await expect.element(bar.getByRole("radio", { name: "3D" })).toBeChecked();
 
   await userEvent.click(views);
 
-  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
-  await expect.element(page.getByRole("menuitem", { name: "Isometrisch" })).toBeVisible();
+  await expect.element(page.getByRole("spinbutton", { name: "Ansichten" })).toBeVisible();
 
   await userEvent.keyboard("{Escape}");
   await userEvent.click(bar.getByRole("radio", { name: "2D" }));
@@ -114,17 +113,15 @@ test("on a narrow canvas the status line goes above the view bar", async () => {
   expect(above(status, bar)).toBe(true);
 });
 
-test("the views' menu is a canvas chip: it does not blur the canvas", async () => {
+test("the views picker opens a desktop dialog", async () => {
   await render(Editor, { wasm, store, filters: FILTERS, refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   await userEvent.click(page.getByRole("button", { name: "Ansichten" }));
-  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
+  await expect.element(page.getByRole("spinbutton", { name: "Ansichten" })).toBeVisible();
 
-  const menu = document.querySelector('[data-slot="dropdown-menu-content"]');
-
-  if (menu === null) throw new Error("the overlay is not open");
-
-  expect(getComputedStyle(menu).backdropFilter).toBe("none");
+  await expect
+    .element(page.getByRole("dialog", { name: "Ansichten" }))
+    .toHaveAttribute("data-slot", "dialog-content");
 });
 
 test("Space on a focused button presses it: it holds no pan", async () => {
@@ -134,7 +131,7 @@ test("Space on a focused button presses it: it holds no pan", async () => {
   page.getByRole("button", { name: "Ansichten" }).element().focus();
   await userEvent.keyboard(" ");
 
-  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
+  await expect.element(page.getByRole("spinbutton", { name: "Ansichten" })).toBeVisible();
 });
 
 test("Enter on a focused button presses it, where Roof from lines would take Enter", async () => {
@@ -148,7 +145,7 @@ test("Enter on a focused button presses it, where Roof from lines would take Ent
   page.getByRole("button", { name: "Ansichten" }).element().focus();
   await userEvent.keyboard("{Enter}");
 
-  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
+  await expect.element(page.getByRole("spinbutton", { name: "Ansichten" })).toBeVisible();
 });
 
 test("side by side, the Plan and the 3D camera are two canvases, each with its view bar, and the switch is gone", async () => {

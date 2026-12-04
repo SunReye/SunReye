@@ -12,7 +12,7 @@ import {
 } from "three";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Composer } from "./composer.ts";
-import { FocusPass, type Focus, type FocusFrame } from "./focus-pass.ts";
+import { FocusPass, type Focus, type FocusFrame, type FocusPoint } from "./focus-pass.ts";
 import { LensPass } from "./lens-pass.ts";
 import { OcclusionPass } from "./occlusion-pass.ts";
 import { Probe } from "./probe.ts";
@@ -20,7 +20,7 @@ import type { Look } from "./quality.ts";
 import { jitter, Refiner } from "./refine.ts";
 import type { Glass } from "./weather.ts";
 
-export type { Focus } from "./focus-pass.ts";
+export type { Focus, FocusPoint } from "./focus-pass.ts";
 
 export class Passes {
   readonly #renderer: WebGLRenderer;
@@ -89,6 +89,10 @@ export class Passes {
 
   frame(centre: Readonly<Vector3>, radius: number): void {
     this.#focus.frame(centre, radius);
+  }
+
+  subject(corners: readonly FocusPoint[]): void {
+    this.#focus.subject(corners);
   }
 
   /** The passes `look` asks for. */

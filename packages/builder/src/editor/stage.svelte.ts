@@ -17,8 +17,17 @@ import { frameLimit } from "../scene/frame-limit.svelte.ts";
 import { daylight, sunward, theme, type Daylight } from "../scene/light.ts";
 import { EMPTY } from "../scene/plot.ts";
 import { openStudio, type Opened } from "../scene/studio-look.svelte.ts";
-import { editedWeather, type Weather } from "../scene/scene-weather.ts";
+import {
+  DRY,
+  editedWeather,
+  sceneWeather,
+  SkyGlide,
+  type SceneWeather,
+  type Weather,
+} from "../scene/sky-glide.ts";
 import { StageWeather } from "./stage-weather.svelte.ts";
+
+export type { Weather };
 
 /** The page's colour, which the backdrop and the floor's fade land on. */
 const PAGE = "var(--background)";
@@ -47,6 +56,14 @@ export class Stage {
   #sun: ReturnType<typeof sunward> | null = null;
   /** The instant's weather, and whether something is picked; none is clear and dry. */
   #weather: Weathered | undefined;
+  /** A directly applied sky (e.g. mid-glide on the dashboard); cleared when `sun()` runs. */
+  #direct: { readonly day: Daylight; readonly raw: SceneWeather } | undefined;
+  /** The last drawn scene weather, filtered by the Wettereffekte switch. */
+  #drawn: SceneWeather = DRY;
+  /** Eases dashboard sky and weather updates smoothly (ADR 23, 35). */
+  readonly #sky = new SkyGlide();
+  /** True when the dashboard sky has a known plant sun (so twilight/night lamps light). */
+  #hasSun = false;
   /** What falls and the lens glass, moving in the weather loop (ADR 23 "Motion"). */
   readonly #moves: StageWeather;
 
@@ -62,7 +79,7 @@ export class Stage {
     changed: () => void,
     held: () => boolean,
   ) {
-    this.#opened = openStudio(canvas, camera);
+    this.#opened = openStudio(canvas, camera, editing);
     this.studio = this.#opened.studio;
     this.#burst = new Burst(this.studio, held);
     this.studio.scene.add(this.#aerial.mesh, this.#aerial.shadow);
@@ -70,17 +87,24 @@ export class Stage {
     this.#light();
     // Light and dark mode are the root element's class.
     this.#watch = new MutationObserver(() => {
-      this.#light();
+      if (this.#direct === undefined) this.#light();
+      else this.#applyDirect(this.#direct.day, this.#direct.raw);
+
       changed();
     });
     this.#watch.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
-    // The 3D quality is the browser's choice and the frame watch's: each change draws again.
+    // The 3D quality, focus effects and Wettereffekte switch: each change draws again.
     this.#stop = $effect.root(() => {
       $effect(() => {
-        this.#opened.follow(editing);
+        this.#opened.follow();
+
+        if (this.#direct === undefined) {
+          if (this.#weather !== undefined) this.#light();
+        } else this.#applyDirect(this.#direct.day, this.#direct.raw);
+
         changed();
       });
     });
@@ -120,22 +144,6 @@ export class Stage {
 
     if (bounds.isEmpty()) this.studio.frame(new Vector3(), EMPTY);
     else this.studio.frame(bounds.center, bounds.radius);
-  }
-
-  /** The corners of the box round `model`; none while it draws nothing. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js measures it.
-  extent(model: Group): readonly (readonly [number, number, number])[] | undefined {
-    const box = new Box3().setFromObject(model);
-
-    if (box.isEmpty()) return undefined;
-
-    const { min, max } = box;
-
-    return [min.x, max.x].flatMap((x) =>
-      [min.y, max.y].flatMap((y) =>
-        [min.z, max.z].map((z): readonly [number, number, number] => [x, y, z]),
-      ),
-    );
   }
 
   /** The weather loop draws the frames: a change waits for its next one. */
@@ -179,14 +187,79 @@ export class Stage {
     this.studio.floor(!this.#aerial.drawn);
   }
 
+  /** The weather as last drawn, filtered by this browser's Wettereffekte switch. */
+  get drawn(): SceneWeather {
+    return this.#drawn;
+  }
+
+  /** Whether a dashboard sky/weather ease is currently in flight. */
+  get easing(): boolean {
+    return this.#sky.active;
+  }
+
+  /** Current lamp strength for the model: 0 when no plant sun is known. */
+  get lamps(): number {
+    return this.#hasSun ? (this.#direct?.day.lamps ?? 0) : 0;
+  }
+
+  /** Eases dashboard sky and weather toward `sun` and `weather`; returns true if a frame is owed. */
+  sky(
+    sun: Parameters<typeof sunward>[0] | undefined,
+    weather: Weather | undefined,
+    share: number | null,
+    now: number,
+    instant: boolean,
+  ): boolean {
+    this.#hasSun = sun !== undefined;
+
+    const toward = sun === undefined ? null : sunward(sun);
+    const raw = weather === undefined ? DRY : sceneWeather(weather, { sun: toward, share });
+    const target = { day: daylight(toward, weather?.cloud, raw.thunder), weather: raw };
+    const step = this.#sky.to(target, now, instant);
+
+    if (step === "none") return false;
+
+    if (step === "step") {
+      const at = this.#sky.at(now);
+
+      this.#direct = { day: at.day, raw: at.weather };
+      this.#applyDirect(at.day, at.weather);
+    }
+
+    return true;
+  }
+
+  /** Advances an active dashboard sky ease to `now` (ms); returns true while still easing. */
+  advanceSky(now: number): boolean {
+    if (!this.#sky.active) return false;
+
+    const at = this.#sky.at(now);
+
+    this.#direct = { day: at.day, raw: at.weather };
+    this.#applyDirect(at.day, at.weather);
+
+    return this.#sky.active;
+  }
+
   /** Lights the studio from `sun` as pv reckons it, the time slider's, or the fixed afternoon
    * where none, under the instant's `weather` (ADR 23); answers the light, whose lamps the model
    * takes. */
   sun(sun: Parameters<typeof sunward>[0] | undefined, weather?: Weathered): Daylight {
+    this.#direct = undefined;
     this.#sun = sun === undefined ? null : sunward(sun);
     this.#weather = weather;
 
     return this.#light();
+  }
+
+  #applyDirect(day: Daylight, raw: SceneWeather): SceneWeather {
+    const drawn = this.#opened.weather(raw) ?? DRY;
+
+    this.#drawn = drawn;
+    this.studio.light(day, theme(dark()), cssColour(PAGE), drawn);
+    this.#moves.set({ falling: drawn.falling, glass: drawn.glass });
+
+    return drawn;
   }
 
   #light(): Daylight {
@@ -195,6 +268,7 @@ export class Stage {
     const day = daylight(this.#sun, given?.weather.cloud, scene?.thunder);
     const drawn = this.#opened.weather(scene);
 
+    this.#drawn = drawn ?? DRY;
     this.studio.light(day, theme(dark()), cssColour(PAGE), drawn);
     this.#moves.set({ falling: drawn?.falling ?? null, glass: drawn?.glass ?? null });
 

@@ -18,9 +18,6 @@ import type { Clouds } from "./light.ts";
 import { floor } from "./materials.ts";
 import { untone } from "./tone.ts";
 
-/** Metres of floor each way; it fades long before its edge. */
-const FLOOR = 400;
-
 /** The floor's height: a hair below the footprints, so it never flickers through them. */
 export const FLOOR_Y = -0.01;
 
@@ -70,12 +67,17 @@ export interface Fade {
   readonly end: { value: number };
 }
 
-/** The studio floor, faded with distance from the plot's centre into the backdrop. */
+/** The studio floor, a unit square the plot sizes to its fade. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- shared with the shader.
 export function ground(fade: Fade): Mesh {
   const material = floor();
 
   material.transparent = true;
+  // Pushed slightly back in depth so the ground AO bake at FLOOR_Y wins at every grazing angle
+  // without needing a negative offset that would jump ahead of flat surfaces at y = 0.01..0.02.
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = 1;
+  material.polygonOffsetUnits = 1;
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js patches it in place.
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uFadeCentre"] = fade.centre;
@@ -100,7 +102,7 @@ export function ground(fade: Fade): Mesh {
 
   material.customProgramCacheKey = () => "floor-fade";
 
-  const mesh = new Mesh(new PlaneGeometry(FLOOR, FLOOR), material);
+  const mesh = new Mesh(new PlaneGeometry(1, 1), material);
 
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = FLOOR_Y;

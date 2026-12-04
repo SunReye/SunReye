@@ -16,7 +16,7 @@
   import type { LiveLines } from "./flow-draw.ts";
   import type { Reader } from "./reader.ts";
   import type { SceneObjects } from "./scene-objects.ts";
-  import { viewed, type SceneFailure, type Viewing } from "./viewing.ts";
+  import { viewed, type Place, type SceneFailure, type Viewing, type Weather } from "./viewing.ts";
 
   let {
     wasm,
@@ -31,6 +31,10 @@
     bodyBake,
     flows,
     shares,
+    halted = false,
+    place,
+    now,
+    weather,
     onobjects,
     onproject,
     onready,
@@ -63,6 +67,14 @@
     /** Each string's share of its peak, 0 to 1, lighting its modules; none, or a string left
      * out, leaves them dark. */
     shares?: ReadonlyMap<Id, number | null> | undefined;
+    /** Live stream is stalled or lost: tints step instead of easing (ADR 21). */
+    halted?: boolean;
+    /** The plant's coordinates, for the sun's position; none keeps the fixed afternoon sun. */
+    place?: Place | undefined;
+    /** Current time in ms since 1970, for the sun's position. */
+    now?: number | undefined;
+    /** Current instant's weather (ADR 23); none keeps a clear, dry sky. */
+    weather?: Weather | undefined;
     /** The scene's strings, equipment objects and car places, once it is made: where their
      * labels hang. */
     onobjects?: ((found: SceneObjects) => void) | undefined;
@@ -134,7 +146,26 @@
   });
 
   $effect(() => {
-    viewing?.glow(shares ?? new Map());
+    viewing?.glow(shares ?? new Map(), untrack(() => !drawn) || halted || motion.still);
+  });
+
+  /** Highest measured string share of peak, for snow-covered module detection (ADR 23). */
+  const peakShare = $derived.by(() => {
+    const read = [...(shares?.values() ?? [])].filter((value): value is number => value !== null);
+
+    return read.length === 0 ? null : Math.max(...read);
+  });
+
+  $effect(() => {
+    if (viewing === undefined || (place === undefined && weather === undefined)) return;
+
+    viewing.sky({
+      place,
+      now,
+      weather,
+      share: peakShare,
+      instant: untrack(() => !drawn) || motion.still,
+    });
   });
 
   // After the building, so that the car loads on its own and fades in over it (ADR 35 Loading).

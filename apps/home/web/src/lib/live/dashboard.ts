@@ -1,9 +1,9 @@
 // Which dashboard a browser opens on (ADR 11, 20).
-import type { Reader } from "@sunreye/builder";
+import type { Reader, Weather } from "@sunreye/builder";
 import type { Problem } from "../api/client";
 import type { Core, Layout, Live } from "../api/core.ts";
 
-export type { Reader };
+export type { Reader, Weather };
 
 export type View = "3d" | "2d";
 

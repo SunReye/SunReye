@@ -5,6 +5,7 @@
 import type { Finish } from "@sunreye/scene";
 import type { MeshStandardMaterial } from "three";
 import { clay, darkGlass, field, foliage, leaf, wood } from "../scene/materials.ts";
+import { weatherFinish } from "../scene/weathered.ts";
 import { finished, PLAIN } from "./finished.ts";
 import { FLAT, groundMaterials } from "./ground-layers.ts";
 
@@ -25,3 +26,13 @@ export const itemMaterials = (pane: () => MeshStandardMaterial): MeshStandardMat
   [clay, darkGlass, pane, leaf, foliage, wood, field, ...groundMaterials()].map((made) =>
     finished(made, PLAIN),
   );
+
+/** Darkens ground-surface finishes while wet and whitens them under lying snow (ADR 23). */
+export function weatherGround(
+  materials: readonly MeshStandardMaterial[],
+  next: { readonly wet: number; readonly snow: boolean },
+): void {
+  const firstGround = ITEM_FINISHES.length - FLAT.length;
+
+  for (const material of materials.slice(firstGround)) weatherFinish(material, next);
+}

@@ -88,20 +88,33 @@ test("in Select a stored house fills the canvas it opens on, in 3D and in the Pl
   framed(editor, engine);
 });
 
-test("in Select a stored scene is framed with what stands on the ground, in 3D and in the Plan camera", () => {
+test("the editor opens on the plant while Plan shows the surrounding ground objects", () => {
   const { engine: building } = bench(twoHouses());
 
   building.apply({
     op: "add",
     object: { kind: "obstacle", obstacle: { kind: "tree", crown: "broadleaf" } },
-    place: { ground: [-16, 14] },
+    place: { ground: [-160, 140] },
   });
 
   const { editor, engine } = bench(saved(building));
 
-  framed(editor, engine);
+  expect(editor.view.camera.distance).toBeLessThan(75);
 
   editor.look("plan");
+
+  framed(editor, engine);
+});
+
+test("reopening the editor brings the plant back when a kept view has panned away", () => {
+  const views = storage();
+  const first = bench(twoHouses(), { views });
+
+  pointer(first.editor, "down", [400, 300], { button: 1 });
+  pointer(first.editor, "move", [2400, 330], { button: 1 });
+  pointer(first.editor, "up", [2400, 330], { button: 1 });
+
+  const { editor, engine } = bench(twoHouses(), { views });
 
   framed(editor, engine);
 });

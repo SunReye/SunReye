@@ -13,13 +13,17 @@ import type { Baking } from "./parking.ts";
 import type { Renderer } from "./renderer.ts";
 
 /** What the bake covers: the engine's meshes in the order of their element ids, whatever is
- * hidden or painted, so a view lays the same atlas; the modules and the trim only darken. */
+ * hidden or painted, so a view lays the same atlas; the modules and the trim only darken, and flat
+ * ground surfaces (car places, paving, lawns) receive occlusion without darkening the ground
+ * centimetres beneath them. */
 export function covered({ solids, group }: Model): Meshes {
   group.updateMatrixWorld(true);
+  const receivers = [...solids].toSorted(([a], [b]) => a - b).map(([, solid]) => solid);
 
   return {
-    receivers: [...solids].toSorted(([a], [b]) => a - b).map(([, solid]) => solid),
+    receivers,
     occluders: group.children.filter((child) => child instanceof InstancedMesh),
+    unoccluding: new Set(receivers.filter((solid) => !solid.castShadow)),
   };
 }
 

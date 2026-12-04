@@ -6,6 +6,7 @@ export interface Focus {
 /** The same focal plane and aperture for surfaces and transparent particles. */
 export interface FocusFrame extends Focus {
   readonly focusDepth: number;
+  readonly focusHalfDepth: number;
   readonly focusY: number;
   readonly plotRadius: number;
   readonly blurPixels: number;
@@ -15,6 +16,7 @@ export const FOCUS_MODEL = `
   uniform bool tiltShift;
   uniform bool depthOfField;
   uniform float focusDepth;
+  uniform float focusHalfDepth;
   uniform float focusY;
   uniform float plotRadius;
 
@@ -23,7 +25,7 @@ export const FOCUS_MODEL = `
     if (!depthOfField) return tilt;
 
     // The near side of the focus slice defocuses faster than the far side.
-    float outside = max(0.0, abs(metres - focusDepth) / plotRadius - 0.25);
+    float outside = max(0.0, abs(metres - focusDepth) - focusHalfDepth) / plotRadius;
     float magnification = clamp(focusDepth / max(metres, 0.1), 0.35, 2.0);
     return max(tilt, smoothstep(0.0, 0.75, outside * magnification));
   }

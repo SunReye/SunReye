@@ -9,7 +9,7 @@ import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
 import type { Levels, Store } from "./surfaces.ts";
 import type { Place, Production, StoredWeather, Tier } from "./time.ts";
-import type { Keeping, Look } from "./views.ts";
+import type { Keeping, Look, Vec3 } from "./views.ts";
 
 /** The time, held by the host so that a test holds it. */
 export interface Clock {
@@ -57,6 +57,8 @@ export interface Opening extends Timed {
   readonly drafts?: Drafts;
   /** Where the browser keeps each canvas's last view. */
   readonly views?: Keeping;
+  /** When set (Hero), frames and orbits around these corners' centre with pan and cursor-zoom off. */
+  readonly orbit?: () => readonly Vec3[];
   /** The module types the Modules level offers to add by value: the core's library. */
   readonly library?: readonly Datasheet[];
   /** The optimizer types the Modules level offers to add by value: the catalogue's. */

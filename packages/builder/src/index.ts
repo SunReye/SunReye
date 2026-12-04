@@ -14,4 +14,8 @@ export type { Pixel, Vec3 } from "./editor/camera.ts";
 
 export type { Flowing, LiveLines } from "./editor/flow-draw.ts";
 
+export type { Place } from "./editor/time.ts";
+
+export type { Weather } from "./scene/scene-weather.ts";
+
 export { speak, type Locale } from "./locale.svelte.ts";

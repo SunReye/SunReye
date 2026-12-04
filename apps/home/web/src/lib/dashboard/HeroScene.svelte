@@ -8,7 +8,7 @@
   import type { Core, Live } from "../api/core.ts";
   import { plantCeiling } from "../flow/plant-ceiling.svelte.ts";
   import { stalled } from "../flow/reading.ts";
-  import type { Reader, SceneLayout } from "../live/dashboard.ts";
+  import type { Reader, SceneLayout, Weather } from "../live/dashboard.ts";
   import { lineFlows, plantThroughput, sceneFacts } from "../live/line-flows.ts";
   import { plantDevices, supportOf } from "../live/plant-devices.ts";
   import Scene3d from "../live/Scene3d.svelte";
@@ -25,10 +25,11 @@
     body,
     bake,
     bodyBake,
+    weather,
     top,
     onselect,
   }: {
-    core: Pick<Core, "capabilities" | "devices">;
+    core: Pick<Core, "capabilities" | "devices" | "location" | "history" | "forecasts">;
     /** Undefined until the stream first answers. */
     live: Live | undefined;
     layout: SceneLayout;
@@ -42,6 +43,8 @@
     bake?: Reader | undefined;
     /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
     bodyBake?: Reader | undefined;
+    /** Current weather read by the dashboard, if already available. */
+    weather?: Weather | undefined;
     load: SceneLoad;
     /** Pixels at the top the chips leave free: the hero's headline. */
     top: number;
@@ -74,12 +77,20 @@
   }));
 </script>
 
-{#if load.under === "standin"}
+{#if load.under === "standin" && !load.leaving}
   <SceneStandIn slow={load.slow && load.stage === "loading"} />
 {/if}
 {#if load.mounted}
-  <div class="absolute inset-0">
+  <div
+    class={[
+      "absolute inset-0",
+      load.leaving &&
+        "pointer-events-none opacity-0 transition-opacity duration-(--motion-base) ease-(--motion-ease)",
+    ]}
+    inert={load.leaving}
+  >
     <Scene3d
+      {core}
       {layout}
       plant={reading}
       {locked}
@@ -89,6 +100,8 @@
       {bodyBake}
       {flows}
       {facts}
+      halted={stalled(live)}
+      {weather}
       {top}
       {onselect}
       onready={() => {

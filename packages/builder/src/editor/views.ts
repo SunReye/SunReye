@@ -1,7 +1,4 @@
-// The controller's one door to its cameras (ADR 32, #908 *Cameras*, #927): navigation ahead of
-// the mode, the views' button, the roof view and "Ansicht ausrichten", and each canvas's last view
-// kept in the browser once it comes to rest. It reads the engine only to frame a face and to find
-// an edge; navigating never reaches it.
+// The editor's navigation, camera tools and browser-kept views (ADR 32).
 import type { Engine, Id } from "@sunreye/scene";
 import { edgeNear, levelled, REACH_PX, type Ends } from "./align.ts";
 import {
@@ -13,6 +10,7 @@ import {
   type Canvas,
   type Pixel,
   type Ray,
+  type Vec3,
 } from "./camera.ts";
 import { Cameras, type Asked, type Look, type Seen } from "./cameras.ts";
 import { Hands, type Taken } from "./hands.ts";
@@ -22,7 +20,7 @@ import type { Picked } from "./filter.ts";
 import { faceUnder, roofCamera } from "./roof.ts";
 import type { Pointed } from "./mode.ts";
 
-export type { Asked, Canvas, Keeping, Look, Seen };
+export type { Asked, Canvas, Keeping, Look, Seen, Vec3 };
 
 /** The wheel turned over a canvas, or a trackpad's pinch, which the browser tells as one. */
 export interface WheelInput {
@@ -44,6 +42,7 @@ export interface Seeing {
   /** Milliseconds since 1970. */
   readonly now: () => number;
   readonly keeping?: Keeping | undefined;
+  readonly orbit?: (() => readonly Vec3[]) | undefined;
 }
 
 export class Views {
@@ -58,12 +57,11 @@ export class Views {
   #written: string | undefined;
   /** The edge the menu's "Ansicht ausrichten" levels, on the canvas it was opened on. */
   #aligning: { readonly canvas: string; readonly ends: Ends } | undefined;
-  /** The canvases whose size is known, and those to frame once it is: a size comes after the
-   * scene, and a view the browser kept is never framed over. */
+  /** A canvas can only be framed once its size is known. */
   readonly #sized = new Set<string>();
   readonly #unframed: Set<string>;
 
-  constructor({ engine, canvases, now, keeping }: Readonly<Seeing>) {
+  constructor({ engine, canvases, now, keeping, orbit }: Readonly<Seeing>) {
     this.#engine = engine;
     this.#keeping = keeping;
     const kept = keptOf(keeping?.read() ?? null);
@@ -74,6 +72,7 @@ export class Views {
       now,
       kept,
       engine,
+      orbit,
     });
     this.#unframed = new Set(Object.keys(opened).filter((name) => kept[name] === undefined));
     this.#kept = this.#cameras.shown;
@@ -116,14 +115,18 @@ export class Views {
   }
 
   resize(name: string, size: Canvas): void {
-    this.#cameras.resize(name, size);
+    const laidOut = size.width > 0 && size.height > 0;
+    const first = laidOut && !this.#sized.has(name);
+
+    this.#cameras.resize(name, size, first);
 
     // A canvas not laid out yet has no size to frame for.
-    if (size.width <= 0 || size.height <= 0) return;
+    if (!laidOut) return;
 
     this.#sized.add(name);
 
-    if (this.#unframed.delete(name)) this.#framed(name);
+    if (this.#unframed.delete(name) || (first && this.#cameras.missesPlant(name)))
+      this.#framed(name);
   }
 
   /** A whole scene came, a template's or a restored draft's: every canvas frames it, and no

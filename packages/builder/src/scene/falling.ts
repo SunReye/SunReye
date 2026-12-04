@@ -78,6 +78,7 @@ interface Shared {
   readonly tiltShift: Uniform<boolean>;
   readonly depthOfField: Uniform<boolean>;
   readonly focusDepth: Uniform<number>;
+  readonly focusHalfDepth: Uniform<number>;
   readonly focusY: Uniform<number>;
   readonly plotRadius: Uniform<number>;
   readonly blurPixels: Uniform<number>;
@@ -121,6 +122,7 @@ export class Fall {
     tiltShift: new Uniform(false),
     depthOfField: new Uniform(false),
     focusDepth: new Uniform(1),
+    focusHalfDepth: new Uniform(2.5),
     focusY: new Uniform(0.5),
     plotRadius: new Uniform(10),
     blurPixels: new Uniform(0),
@@ -223,6 +225,7 @@ export class Fall {
     this.#shared.tiltShift.value = frame.tiltShift;
     this.#shared.depthOfField.value = frame.depthOfField;
     this.#shared.focusDepth.value = frame.focusDepth;
+    this.#shared.focusHalfDepth.value = frame.focusHalfDepth;
     this.#shared.focusY.value = frame.focusY;
     this.#shared.plotRadius.value = frame.plotRadius;
     this.#shared.blurPixels.value = frame.blurPixels;

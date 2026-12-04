@@ -6,6 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Answer, Derived, Id, ModuleValues } from "@sunreye/scene";
 import { cssColour } from "../scene/backdrop.ts";
+import { GlowGlide } from "./glow-glide.ts";
 import { spanOf, tintedBy, type Tinted } from "./module-loss.ts";
 import { rampAt } from "./ramp.ts";
 import {
@@ -18,23 +19,15 @@ import {
   Vector3,
 } from "three";
 
-/** A panel's thickness over its place, in metres. */
+/** A panel's thickness and lift height off its roof, in metres. */
 const THICK = 0.035;
-
-/** How far a lifted panel stands off its place, in metres. */
 const LIFT = 0.15;
-
 const PANEL = new Color(0x1f2a3a);
 const RED = new Color(0xef4444);
 const LIFTED = new Color(0x3a4f6e);
-
-/** Selected: the selection's blue, lighter than its outline's so a dark panel lights up. */
 const SELECTED = new Color(0x3b82f6);
-
-/** In Wire, a module in no string. */
 const GREY = new Color(0x6b7280);
-
-/** Metres over a panel its outline and its string's line are drawn. */
+const SNOW = new Color(0xf4f6f9);
 const OVER = 0.01;
 
 /** One module's panel: a unit box from its corner along its across, its up and its normal. */
@@ -68,6 +61,9 @@ export class ModuleDraw {
   #rest = GREY;
   /** The loss shares last tinted by. */
   #shares: ReadonlyMap<Id, number | null> | undefined;
+  /** Snow covers the modules (ADR 23): every panel draws white. */
+  #covered = false;
+  readonly #glide = new GlowGlide();
   #mesh = this.#made(16);
 
   /** The draw: none of its instances where no module is placed. */
@@ -104,6 +100,16 @@ export class ModuleDraw {
     return true;
   }
 
+  /** Snow covers the modules: they draw matte white until clear (ADR 23). */
+  cover(covered: boolean): void {
+    if (covered === this.#covered) return;
+
+    this.#covered = covered;
+    this.#material.roughness = covered ? 0.95 : 0.35;
+    this.#material.metalness = covered ? 0 : 0.2;
+    this.#colour();
+  }
+
   /** `red` drawn red. */
   paint(red: readonly Id[]): void {
     this.#red = new Set(red);
@@ -134,6 +140,28 @@ export class ModuleDraw {
     // Wire's tints replace the loss tint: a loss tint shown again is drawn again.
     this.#shares = undefined;
     this.#paint(strung, rest);
+  }
+
+  /** Eases module glow toward `lit` over 400 ms unless `instant`; returns true if a frame is owed. */
+  ease(lit: ReadonlyMap<Id, number>, now: number, instant: boolean): boolean {
+    const step = this.#glide.to(lit, now, instant);
+
+    if (step === "step") this.light(this.#glide.at(now));
+
+    return step !== "none";
+  }
+
+  /** Advances an active glow ease to `now` (ms); returns true while still easing. */
+  advance(now: number): boolean {
+    if (!this.#glide.active) return false;
+
+    this.light(this.#glide.at(now));
+
+    return this.#glide.active;
+  }
+
+  get easing(): boolean {
+    return this.#glide.active;
   }
 
   /** Each module of `lit` drawn between its body's colour and `solar`, the solar flow's colour
@@ -242,6 +270,8 @@ export class ModuleDraw {
     if (this.#lifted.includes(id)) return LIFTED;
 
     if (this.#selected.includes(id)) return SELECTED;
+
+    if (this.#covered) return SNOW;
 
     return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? this.#rest);
   }

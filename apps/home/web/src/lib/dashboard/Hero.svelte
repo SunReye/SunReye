@@ -14,6 +14,7 @@
     dashboard,
     keptChoice,
     type SceneLayout,
+    type Weather,
   } from "../live/dashboard.ts";
   import Flow2d from "../flow/Flow2d.svelte";
   import { motion } from "@sunreye/builder/motion";
@@ -31,6 +32,7 @@
     live,
     plant,
     plantStale,
+    weather,
     onselect,
     class: className = "",
   }: {
@@ -44,6 +46,8 @@
     plant: Readonly<Record<string, number>> | undefined;
     /** When each of its stale values was last read. */
     plantStale: Readonly<Record<string, number>> | undefined;
+    /** Current weather read by the dashboard, if already available. */
+    weather?: Weather | undefined;
     onselect: (id: string) => void;
     class?: string;
   } = $props();
@@ -74,23 +78,26 @@
 
   /** The scene's camera stays put until asked; leaving the dashboard locks it again (ADR 20). */
   let locked = $state(true);
+
+  const sceneLayout = $derived(scene ?? (load.leaving ? layout : null));
 </script>
 
 <section class="relative isolate {className}" aria-label={m.dash_hero()}>
   {#if flowShown}
     <Flow2d {core} {live} top={height + 12} {onselect} />
   {/if}
-  {#if mode === "3d" && scene !== null}
+  {#if sceneLayout !== null && (mode === "3d" || load.leaving)}
     <HeroScene
       {core}
       {live}
-      layout={scene}
+      layout={sceneLayout}
       {load}
       {locked}
       {connected}
       {body}
       {bake}
       {bodyBake}
+      {weather}
       top={height + 12}
       {onselect}
     />
