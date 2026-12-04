@@ -24,7 +24,7 @@ afterEach(async () => {
 /** Types `value` into a number row's value editor and applies it. */
 async function enter(row: string, value: string): Promise<void> {
   await pressEnabled(page.getByRole("button", { name: new RegExp(`^${row} `, "u") }));
-  await pressEnabled(page.getByRole("button", { name: /tippen zum Eingeben/u }));
+  await pressEnabled(page.getByRole("button", { name: `${row} eingeben`, exact: true }));
   await userEvent.fill(page.getByRole("textbox", { name: `${row} eingeben` }), value);
   await userEvent.keyboard("{Enter}");
   await pressEnabled(page.getByRole("button", { name: /^Übernehmen/u }));

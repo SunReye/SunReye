@@ -31,7 +31,7 @@ async function enter(scope: Readonly<Locator>, row: string, value: string): Prom
       name: new RegExp(`^${row.replaceAll(/[()/]/gu, String.raw`\$&`)}`, "u"),
     }),
   );
-  await page.getByRole("button", { name: /tippen zum Eingeben/u }).click();
+  await page.getByRole("button", { name: `${row} eingeben`, exact: true }).click();
   await userEvent.fill(page.getByRole("textbox", { name: `${row} eingeben` }), value);
   await userEvent.keyboard("{Enter}");
   await page.getByRole("button", { name: /^Übernehmen/u }).click();
@@ -60,7 +60,7 @@ test("payback shows the savings against the investment, which the admin enters",
     .toHaveTextContent("Investition 10.000,00 €");
 
   await userEvent.click(payback.getByRole("button", { name: /^Investition/u }));
-  await page.getByRole("button", { name: /tippen zum Eingeben/u }).click();
+  await page.getByRole("button", { name: "Investition (€) eingeben", exact: true }).click();
   await userEvent.fill(page.getByRole("textbox", { name: "Investition (€) eingeben" }), "12000");
   await userEvent.keyboard("{Enter}");
   await page.getByRole("button", { name: /^Übernehmen/u }).click();
@@ -143,13 +143,15 @@ async function wheelTo(group: string, field: string, hours: number, shows: strin
   const fields = page.getByRole("group", { name: group });
 
   await userEvent.click(fields.getByRole("button", { name: field }));
-  page.getByRole("spinbutton", { name: "Stunde" }).element().focus();
+  const hour = page.getByRole("spinbutton", { name: "Stunde" });
 
+  hour.element().focus();
   await userEvent.keyboard("{ArrowUp}".repeat(hours));
 
-  const apply = page.getByRole("button", { name: /^Übernehmen/u });
+  await expect.element(hour).toHaveAttribute("aria-valuenow", String(hours));
 
-  expect(apply.element().textContent).toContain(`${String(hours).padStart(2, "0")}:00`);
+  const apply = page.getByRole("button", { name: "Übernehmen", exact: true });
+
   await userEvent.click(apply);
   await closed(apply);
   await expect.element(fields.getByRole("button", { name: shows })).toBeVisible();

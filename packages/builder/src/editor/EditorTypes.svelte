@@ -85,7 +85,6 @@
 <ChoicePicker bind:open={adding} label={add} {options} onchoose={(type) => onenter(entry(type))}>
   {#snippet layout(wheel)}
     {#if manual}
-      <h3 class="pb-3 text-center text-sm font-medium">{add}</h3>
       <EditorTypeForm {form} title={add} onmade={made} />
       {#if options.length > 0}
         <Button variant="ghost" size="sm" class="mt-2 w-full" onclick={() => (manual = false)}>

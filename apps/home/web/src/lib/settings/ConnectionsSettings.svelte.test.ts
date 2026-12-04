@@ -198,7 +198,7 @@ test("a Modbus connection's level edits its poll interval; a broker's has none",
     .toBeVisible();
 
   await interval.click();
-  await page.getByRole("button", { name: /tippen zum Eingeben/u }).click();
+  await page.getByRole("button", { name: `Abfrageintervall (s) eingeben`, exact: true }).click();
   await userEvent.fill(page.getByRole("textbox", { name: "Abfrageintervall (s) eingeben" }), "20");
   await userEvent.keyboard("{Enter}");
   await page.getByRole("button", { name: /^Übernehmen/u }).click();

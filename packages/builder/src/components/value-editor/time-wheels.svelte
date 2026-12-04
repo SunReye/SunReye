@@ -9,7 +9,6 @@
     now,
     hour = $bindable(0),
     minute = $bindable(0),
-    onlive,
   }: {
     /** Minutes; it divides an hour (ADR 5). */
     step: number;
@@ -19,8 +18,6 @@
     hour?: number;
     /** The minute row: minutes over `step`. */
     minute?: number;
-    /** The fractional hour and minute while a wheel moves, for the rolling digits. */
-    onlive: (hour: number, minute: number) => void;
   } = $props();
 
   function rows(count: number, by: number): Rows {
@@ -35,11 +32,6 @@
 
   const minutes = $derived(rows(60 / step, step));
 
-  // A wheel's motion overrides these until it commits its row.
-  let liveHour = $derived(hour);
-
-  let liveMinute = $derived(minute * step);
-
   const two = (value: number) => String(value).padStart(2, "0");
 </script>
 
@@ -52,10 +44,6 @@
     current={now === null ? undefined : Math.floor(now / 60)}
     format={two}
     ariaLabel={m.editor_hour()}
-    onlive={(p) => {
-      liveHour = Math.max(0, Math.min(23, p));
-      onlive(liveHour, liveMinute);
-    }}
   />
   <span class="text-2xl font-semibold text-muted-foreground">:</span>
   <Wheel
@@ -66,9 +54,5 @@
     current={now === null ? undefined : minutes.index(now % 60)}
     format={two}
     ariaLabel={m.editor_minute()}
-    onlive={(p) => {
-      liveMinute = Math.max(0, Math.min(minutes.count - 1, p)) * step;
-      onlive(liveHour, liveMinute);
-    }}
   />
 </div>

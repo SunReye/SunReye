@@ -62,7 +62,11 @@ test("applying a slot's start writes minutes since midnight through the funnel",
   const apply = page.getByRole("button", { name: /^Übernehmen/u });
 
   // The wheel takes its step on a frame: the test's.
-  await finish(() => apply.query() !== null);
+  await finish(
+    () =>
+      page.getByRole("spinbutton", { name: "Stunde" }).element().getAttribute("aria-valuenow") ===
+      "7",
+  );
   await userEvent.click(apply);
 
   expect(transport.writes).toEqual([

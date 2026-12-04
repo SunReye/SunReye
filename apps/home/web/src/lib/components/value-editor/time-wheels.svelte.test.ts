@@ -5,7 +5,7 @@ import "../../../app.css";
 import TimeWheels from "../../../../../../../packages/builder/src/components/value-editor/time-wheels.svelte";
 
 test("the minute wheel follows a changed step", async () => {
-  const screen = await render(TimeWheels, { step: 5, now: null, onlive: () => {} });
+  const screen = await render(TimeWheels, { step: 5, now: null });
   const minute = page.getByRole("spinbutton", { name: "Minute" });
 
   await expect.element(minute).toHaveAttribute("aria-valuemax", "55");

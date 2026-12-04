@@ -71,10 +71,16 @@ test("applying writes through the funnel, closes on confirmed and the row reads 
   page.getByRole("spinbutton", { name: "Max charge current" }).element().focus();
   await userEvent.keyboard("{PageDown}{PageDown}");
 
-  const apply = page.getByRole("button", { name: /^Übernehmen\s*100 A\s*80 A/u });
+  const apply = page.getByRole("button", { name: "Übernehmen", exact: true });
 
   // The wheel takes each step on a frame: the test's.
-  await finish(() => apply.query() !== null);
+  await finish(
+    () =>
+      page
+        .getByRole("spinbutton", { name: "Max charge current" })
+        .element()
+        .getAttribute("aria-valuenow") === "80",
+  );
   await userEvent.click(apply);
 
   expect(transport.writes).toEqual([`PUT /api/v1/devices/3/settings/${MAX_CHARGE} {"value":80}`]);

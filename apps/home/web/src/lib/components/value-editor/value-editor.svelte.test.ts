@@ -97,10 +97,10 @@ test("a mouse wheel notch moves one step", async () => {
   await expect.element(wheel).toHaveAttribute("aria-valuenow", "101");
 });
 
-test("tapping the large number lets you type the value", async () => {
+test("the edit button lets you type the value", async () => {
   await editor();
 
-  await userEvent.click(page.getByRole("button", { name: "100 A, tippen zum Eingeben" }));
+  await userEvent.click(page.getByRole("button", { name: "Max. Ladestrom eingeben" }));
   await userEvent.fill(page.getByRole("textbox", { name: "Max. Ladestrom eingeben" }), "80");
   await userEvent.keyboard("{Enter}");
 
@@ -112,7 +112,7 @@ test("tapping the large number lets you type the value", async () => {
 test("a typed value outside the bounds lands on the nearest one it may take", async () => {
   await editor();
 
-  await userEvent.click(page.getByRole("button", { name: "100 A, tippen zum Eingeben" }));
+  await userEvent.click(page.getByRole("button", { name: "Max. Ladestrom eingeben" }));
   await userEvent.fill(page.getByRole("textbox", { name: "Max. Ladestrom eingeben" }), "500");
   await userEvent.keyboard("{Enter}");
 
@@ -121,20 +121,18 @@ test("a typed value outside the bounds lands on the nearest one it may take", as
     .toHaveAttribute("aria-valuenow", "240");
 });
 
-test("apply reads old → new and writes the new value", async () => {
+test("Apply writes the value in the wheel", async () => {
   const onapply = vi.fn((_value: number) => Promise.resolve<Outcome>({ kind: "confirmed" }));
   await editor(onapply);
 
-  const apply = page.getByRole("button", { name: "Keine Änderung" });
+  const apply = page.getByRole("button", { name: "Übernehmen", exact: true });
 
   await expect.element(apply).toBeDisabled();
 
   page.getByRole("spinbutton").element().focus();
   await userEvent.keyboard("{PageDown}{PageDown}");
 
-  const change = page.getByRole("button", { name: /^Übernehmen/u });
-  await expect.element(change).toHaveTextContent("Übernehmen 100 A 80 A");
-  await userEvent.click(change);
+  await userEvent.click(apply);
 
   expect(onapply).toHaveBeenCalledExactlyOnceWith(80);
   await closed(page.getByRole("spinbutton"));
@@ -149,7 +147,8 @@ test("the editor shows pending until its caller reports the outcome", async () =
   await userEvent.keyboard("{ArrowDown}");
   await userEvent.click(page.getByRole("button", { name: /^Übernehmen/u }));
 
-  const pending = page.getByRole("button", { name: /Wird geschrieben/u });
+  const pending = page.getByRole("button", { name: "Übernehmen", exact: true });
+  await expect.element(pending).toHaveAttribute("aria-busy", "true");
   await expect.element(pending).toBeDisabled();
 
   write.resolve({ kind: "confirmed" });
@@ -181,9 +180,7 @@ test("a refusal stays open with its reason until the value changes", async () =>
 test("without a known value every value is a change", async () => {
   await editor(undefined, CHARGE, null);
 
-  await expect
-    .element(page.getByRole("button", { name: /^Übernehmen/u }))
-    .toHaveTextContent("Übernehmen 0 A");
+  await expect.element(page.getByRole("button", { name: "Übernehmen", exact: true })).toBeEnabled();
 });
 
 test("an enumerated setting picks from the wheel", async () => {
@@ -196,7 +193,8 @@ test("an enumerated setting picks from the wheel", async () => {
   wheel.element().focus();
   await userEvent.keyboard("{End}");
   await expect.element(wheel).toHaveAttribute("aria-valuetext", "Eigenverbrauch");
-  await userEvent.click(page.getByRole("button", { name: /^Übernehmen/u }));
+  expect(page.getByText("Eigenverbrauch", { exact: true }).elements()).toHaveLength(1);
+  await userEvent.click(page.getByRole("button", { name: "Übernehmen", exact: true }));
 
   expect(onapply).toHaveBeenCalledExactlyOnceWith(2);
 });
@@ -233,9 +231,8 @@ test("arrows move a time's hours and minutes and apply writes minutes since midn
   page.getByRole("spinbutton", { name: "Stunde" }).element().focus();
   await userEvent.keyboard("{ArrowDown}");
 
-  const change = page.getByRole("button", { name: /^Übernehmen/u });
-  await expect.element(change).toHaveTextContent("Übernehmen 22:30 21:35");
-  await userEvent.click(change);
+  await expect.element(page.getByLabelText("21:35", { exact: true })).not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Übernehmen", exact: true }));
 
   expect(onapply).toHaveBeenCalledExactlyOnceWith(21 * 60 + 35);
 });

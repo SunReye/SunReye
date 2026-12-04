@@ -18,7 +18,6 @@
     format,
     unit = "",
     ariaLabel,
-    onlive,
     marker = "label",
     class: className = "",
     item,
@@ -30,8 +29,6 @@
     format: (value: number) => string;
     unit?: string;
     ariaLabel: string;
-    /** The fractional row while it moves, for the rolling digits. */
-    onlive?: (pos: number) => void;
     /** How the device's row is marked: "now" beside it, or a dot where two wheels sit side by side. */
     marker?: "label" | "dot";
     class?: string;
@@ -66,7 +63,6 @@
 
   function setPos(p: number): void {
     pos = p;
-    onlive?.(p);
     const r = clamp(Math.round(p));
 
     if (r !== committed) {
@@ -299,6 +295,9 @@
       <span class={tone(i, ad)}>
         <span class:hidden={item !== undefined}>{label(i)}</span>
         {@render item?.(rows.at(i))}
+        {#if i === index && unit}
+          <span class="text-sm text-muted-foreground">{unit}</span>
+        {/if}
       </span>
       {#if i === current && marker === "dot"}
         <span
@@ -312,14 +311,6 @@
       {/if}
     </div>
   {/each}
-  {#if unit}
-    <span
-      class="pointer-events-none absolute left-[calc(50%+2.4rem)] text-sm text-muted-foreground"
-      style:top="calc(50% - 0.6em)"
-    >
-      {unit}
-    </span>
-  {/if}
   <!-- Fade top and bottom. -->
   <div
     class="pointer-events-none absolute inset-0 [mask-image:linear-gradient(#000,transparent_30%,transparent_70%,#000)]"

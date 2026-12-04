@@ -85,20 +85,20 @@ The first integration build rendered browser defaults: plain links for navigatio
 - **Motion and refusals:** the drill-in's slides follow the tiers and land at once on still. A refusal or failed sign-in uses the `error` treatment: the `error` haptic and a destructive alert beside the action, which stays for a fix.
 
 **Value editor.** No sliders in Controls or Settings.
-- **Opening:** tapping a setting row opens the value editor: a drawer on touch at any width, an anchored glass popover with a mouse, beside the row in the drill-in and under the row's value in two panes.
-- **Header:** the setting's name, its limits, and a large value whose digits roll up or down with the motion.
+- **Opening:** tapping a setting row opens a drawer on touch or a dialog with a mouse.
+- **Header:** the setting's name. The selected value appears in the centre of the wheel.
 - **Bounded stepped numbers** use a wheel. Bounds and step come from the profile for inverter settings and from the setting itself in the app.
   - A momentum drum: a fling coasts, then a spring snaps it to the nearest step. Off-centre rows shrink and fade.
   - Fling speed scales with the range.
   - The current value keeps a faint marker.
   - A `selection` tick plays per step crossing the centre, at most about 30 per second.
-  - Tapping the large number lets you type the value directly.
+  - An edit button beside the wheel lets you type the value directly.
   - Arrows move one step, Page Up and Page Down ten, and the mouse wheel one notch per step.
   - Screen readers see a `spinbutton` with its value and unit.
 - **Times** use two wheels, hours and minutes, with minutes at the step the profile allows.
-- **Enums** use a list with kbase's sliding `active-indicator`.
+- **Enums** use one wheel with the labels of its choices.
 - **Free-form values** (prices, coordinates, names) keep a text field.
-- **Applying:** "Apply 100 A → 80 A" runs ADR 7's write. The editor shows pending until the read-back, then closes with the outcome: confirmed, refused with its reason, or mismatch, linked to the write log. There is no separate confirmation step.
+- **Applying:** the Apply button runs ADR 7's write. The editor shows pending until the read-back, then closes with the outcome: confirmed, refused with its reason, or mismatch, linked to the write log. There is no separate confirmation step.
 - **Builder time slider:** stays, because it scrubs time rather than setting a value. Its day, like the day a layout applies from, is a button that opens a calendar, in a popover with a mouse and a drawer on touch as every picker; picking a day closes it.
 - **Builder controls** are the registry's components (`components/ui`): no browser-default date, time, range, colour or select control. A colour beyond the swatches is typed as `#rrggbb`, a free-form value.
 
@@ -178,7 +178,7 @@ The first integration build rendered browser defaults: plain links for navigatio
 - **One card** (2026-11-21): every card is the dashboard's, the kit's card in ambient glass. No screen draws a glass surface of its own.
 - **Picking one from a list** in a form is a select field; a menu holds actions only. **(amended 2026-12-02, spec #967's grilling)** The builder's context menu is the exception: a submenu may tick one of a few where the inspector holds the same choice as a select field (ADR 31). Rows in Controls, Settings and the builder's inspector keep the value editor (above).
 - **Reading a chart** runs on one pointer reading: the hold before a finger reads, the rule and the `selection` tick as the reading crosses a band are the same on every chart.
-- **(amended 2026-12-04)** Value and select pickers share a centred heading, pending value, wheel and Apply. They open in a Drawer on touch and a Dialog with a mouse. A front drawer leaves the drawers behind it in place. Date and searchable pickers use the same shell for their calendar or search. Menus still hold actions.
+- **(amended 2026-12-04)** Value and select pickers share a centred heading, wheel and Apply button. They open in a Drawer on touch and a Dialog with a mouse. A front drawer leaves the drawers behind it in place. Date and searchable pickers use the same shell for their calendar or search. Menus still hold actions.
 - **A placeholder** stands at the size of what replaces it, loading and empty alike.
 - **A figure** on any screen is the same component as the same figure elsewhere: the stat strip for facts, the animated number for a figure that changes in place.
 - **A link** inside text is one link, with one focus ring.

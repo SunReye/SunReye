@@ -30,7 +30,7 @@ function opened(core: Transport, group: string) {
 /** Types `value` into a number row's value editor and applies it. */
 async function enter(row: string, value: string): Promise<void> {
   await page.getByRole("button", { name: new RegExp(`^${row} `, "u") }).click();
-  await page.getByRole("button", { name: /tippen zum Eingeben/u }).click();
+  await page.getByRole("button", { name: `${row} eingeben`, exact: true }).click();
   await userEvent.fill(page.getByRole("textbox", { name: `${row} eingeben` }), value);
   await userEvent.keyboard("{Enter}");
   await page.getByRole("button", { name: /^Übernehmen/u }).click();

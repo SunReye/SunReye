@@ -41,7 +41,7 @@
   }
 </script>
 
-<ResponsiveSheet bind:open label={edit.name} {id} picker>
+<ResponsiveSheet bind:open label={edit.name} {id} titled picker>
   <div
     class="min-h-0 touch-pan-y overflow-y-auto overscroll-contain px-5 pt-2 pb-2"
     data-vaul-no-drag
