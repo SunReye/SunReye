@@ -9,6 +9,7 @@
   import { motion } from "../motion/tier.svelte.ts";
   import { input } from "../shell/input.svelte.ts";
   import DrawerSheet from "./drawer-sheet.svelte";
+  import { preventNativeMenu } from "./native-menu.ts";
 
   let {
     open = $bindable(false),
@@ -52,6 +53,7 @@
       {...identity}
       tabindex={-1}
       showCloseButton={picker}
+      oncontextmenu={picker ? preventNativeMenu : undefined}
       data-still={motion.still || undefined}
       onOpenAutoFocus={(e) => {
         // Focus the dialog, not its first control: a mouse open should not paint a focus ring.

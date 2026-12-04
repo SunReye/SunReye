@@ -86,7 +86,7 @@ The first integration build rendered browser defaults: plain links for navigatio
 
 **Value editor.** No sliders in Controls or Settings.
 - **Opening:** tapping a setting row opens a drawer on touch or a dialog with a mouse.
-- **Header:** the setting's name. The selected value appears in the centre of the wheel.
+- **Header:** the setting's name. The selected value appears in the centre of the wheel. The desktop picker cancels the browser menu except on editable text and links.
 - **Bounded stepped numbers** use a wheel. Bounds and step come from the profile for inverter settings and from the setting itself in the app.
   - A momentum drum: a fling coasts, then a spring snaps it to the nearest step. Off-centre rows shrink and fade.
   - Fling speed scales with the range.

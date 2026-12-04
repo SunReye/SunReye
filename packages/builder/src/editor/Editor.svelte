@@ -12,7 +12,7 @@
   import EditorInspector from "./EditorInspector.svelte";
   import EditorChrome from "./EditorChrome.svelte";
   import EditorZones from "./EditorZones.svelte";
-  import { BUILDER_SIZE, layout, PEEK } from "./layout.svelte.ts";
+  import { BUILDER_SIZE, layout, PEEK, watchEditorContext } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
   import { lendGarage, type Garage } from "./garage.ts";
   import { lendSurroundings, Underlaid, type Lent } from "./surroundings.ts";
@@ -314,7 +314,11 @@
 />
 
 <!-- Clipped: a sheet's rest must not show behind the shell's bottom bar (`--bar-clear`). -->
-<div class={["relative flex overflow-clip", BUILDER_SIZE]} data-editor-root>
+<div
+  class={["relative flex overflow-clip", BUILDER_SIZE]}
+  data-editor-root
+  {@attach watchEditorContext}
+>
   <div
     class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
     {@attach mount}
