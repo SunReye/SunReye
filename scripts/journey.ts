@@ -118,8 +118,26 @@ async function drawAndSave(page: Page): Promise<void> {
   await page.getByText(/^Gespeichert, gilt ab /u).waitFor();
 }
 
+/** A reload of a saved builder URL goes to sign-in after the core loses its sessions. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Playwright's page.
+async function signedOutOnReload(page: Page, base: string): Promise<void> {
+  const session = await page.request.get(`${base}/api/v1/session`);
+
+  if (session.status() !== 401) throw new Error("the reboot did not end the session");
+
+  await page.reload();
+
+  const signIn = page.getByRole("button", { name: "Anmelden" });
+  const tools = page.getByRole("toolbar", { name: "Werkzeuge" });
+
+  await signIn.or(tools).first().waitFor();
+
+  if (!(await signIn.isVisible()) || new URL(page.url()).hash !== "#/")
+    throw new Error(`reload with an expired session stayed on ${new URL(page.url()).hash}`);
+}
+
 /** The journey against the core at `base`; throws at the first step that does not hold. */
-async function journey(base: string): Promise<void> {
+async function journey(base: string, reboot: () => Promise<void>): Promise<void> {
   const setup = await fetch(`${base}/api/v1/setup`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -148,6 +166,9 @@ async function journey(base: string): Promise<void> {
 
     if ((await again.getByRole("status", { name: "Ungespeicherte Änderungen" }).count()) > 0)
       throw new Error("the builder opened with unsaved changes");
+
+    await reboot();
+    await signedOutOnReload(again, base);
   } finally {
     await browser.close();
   }
@@ -156,15 +177,27 @@ async function journey(base: string): Promise<void> {
 if (import.meta.main) {
   const dataDir = await mkdtemp(join(tmpdir(), "sunreye-journey-"));
   const address = `127.0.0.1:${String(freePort())}`;
+  const base = `http://${address}`;
 
-  const core = Bun.spawn([CORE, "--data-dir", dataDir, "--listen", address], {
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const boot = () =>
+    Bun.spawn([CORE, "--data-dir", dataDir, "--listen", address], {
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+
+  let core = boot();
+
+  const reboot = async (): Promise<void> => {
+    core.kill();
+    await core.exited;
+    core = boot();
+
+    if (!(await answering(base, 600))) throw new Error("the core did not restart");
+  };
 
   try {
-    if (!(await answering(`http://${address}`, 600))) throw new Error("the core did not start");
+    if (!(await answering(base, 600))) throw new Error("the core did not start");
 
-    await journey(`http://${address}`);
+    await journey(base, reboot);
   } finally {
     core.kill();
     await core.exited;

@@ -10,8 +10,8 @@ export interface ShellAccess {
   opening(): void;
   /** The home page's screen: the shell frames the dashboard, not sign-in or setup. */
   opened(framed: boolean): void;
-  /** Checks whether this session is the admin's. */
-  check(core: Readonly<Pick<Core, "devices">>): Promise<void>;
+  /** Checks whether this session is the admin's and answers whether it needs the home entry. */
+  check(core: Readonly<Pick<Core, "devices">>): Promise<boolean>;
 }
 
 class Access implements ShellAccess {
@@ -31,8 +31,16 @@ class Access implements ShellAccess {
   }
 
   // The admin alone lists the devices (ADR 9).
-  async check(core: Readonly<Pick<Core, "devices">>): Promise<void> {
-    this.admin = !("problem" in (await core.devices()));
+  async check(core: Readonly<Pick<Core, "devices">>): Promise<boolean> {
+    const devices = await core.devices().catch(() => null);
+
+    this.admin = devices !== null && !("problem" in devices);
+
+    return (
+      devices !== null &&
+      "problem" in devices &&
+      (devices.problem === "auth.required" || devices.problem === "auth.setup")
+    );
   }
 }
 

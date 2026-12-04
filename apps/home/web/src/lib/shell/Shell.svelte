@@ -9,21 +9,21 @@
   import * as Tooltip from "@sunreye/ui/tooltip";
   import { stream } from "../live/stream.svelte.ts";
   import Connection from "./Connection.svelte";
-  import type { ShellLayout } from "@sunreye/builder/controls";
+  import { input, type ShellLayout } from "@sunreye/builder/controls";
   import Bar from "./Bar.svelte";
   import { DASHBOARD } from "./nav.ts";
   import Rail, { GUTTER } from "./Rail.svelte";
   import { routeSlide } from "./route-slide.ts";
 
   let {
-    shell,
+    shell: layout,
     current,
     admin,
     goto,
     children,
   }: {
     /** The layout the input and width call for; `bare` around sign-in and setup. */
-    shell: ShellLayout | "bare";
+    shell?: ShellLayout | "bare" | undefined;
     /** The route id shown. */
     current: string | null;
     /** Whether Controls is listed. */
@@ -33,6 +33,7 @@
     children: Snippet;
   } = $props();
 
+  const shell = $derived(layout ?? input.shell);
   const railed = $derived(shell === "rail" || shell === "rail-open");
 
   // Off the dashboard, whose headline says it, a halted stream still has to be seen.
