@@ -1,48 +1,39 @@
-<!--
-  The inspector sheet's handle (ADR 35 *Layout*, #929): a tap toggles the sheet, a pull up opens
-  it and a pull down lets it rest. The sheet itself moves by CSS; the finger decides which.
--->
 <script lang="ts">
   import { Pressable } from "@sunreye/ui/pressable";
   import { m } from "../paraglide/messages.js";
 
   let { open, onopen }: { open: boolean; onopen: (open: boolean) => void } = $props();
 
-  /** Pixels a pull must go to be a pull, not a tap. */
-  const PULL = 24;
-
-  let from: { readonly id: number; readonly y: number } | undefined;
-
-  /** A pull ends in a click too, which must not toggle the sheet back. */
-  let pulled = false;
+  const TAP = 8;
+  let start: { readonly id: number; readonly x: number; readonly y: number } | undefined;
+  let touched = false;
 </script>
 
 <Pressable
-  type="button"
   aria-label={m.editor_inspector_pull()}
   aria-expanded={open}
-  class="flex h-7 shrink-0 touch-none items-center justify-center"
+  class="mx-auto flex h-11 w-20 shrink-0 touch-none items-center justify-center"
   onpointerdown={(event) => {
-    from = { id: event.pointerId, y: event.clientY };
-    pulled = false;
+    touched = false;
+    if (event.pointerType === "touch")
+      start = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }}
   onpointerup={(event) => {
-    if (from?.id !== event.pointerId) return;
+    if (start?.id !== event.pointerId) return;
 
-    const dy = event.clientY - from.y;
+    const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y);
 
-    from = undefined;
-    pulled = Math.abs(dy) >= PULL;
+    start = undefined;
+    touched = true;
 
-    if (pulled) onopen(dy < 0);
+    // A mobile browser can suppress the click after a swipe moves the drawer.
+    if (distance <= TAP) onopen(!open);
   }}
   onpointercancel={() => {
-    from = undefined;
+    start = undefined;
   }}
-  onclick={() => {
-    if (!pulled) onopen(!open);
-
-    pulled = false;
+  onclick={(event) => {
+    if (!touched || event.detail === 0) onopen(!open);
   }}
 >
   <span class="h-1.5 w-10 rounded-sm bg-foreground/20"></span>

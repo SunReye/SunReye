@@ -4,6 +4,7 @@
 import "../../app.css";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
+import { selectChoice } from "./choice.harness.ts";
 import { render } from "vitest-browser-svelte";
 import EditorSeveral from "../../../../../../packages/builder/src/editor/EditorSeveral.svelte";
 import type { Entry, View } from "../../../../../../packages/builder/src/editor/editor.ts";
@@ -107,11 +108,13 @@ const rack = (id: number, orientation: "portrait" | "landscape") =>
 test("two rack fields share their tilt, and an orientation chosen once turns both", async () => {
   const { entered } = await shown([rack(13, "portrait"), rack(22, "landscape")]);
 
-  await expect.element(page.getByText(/Ausrichtung.*gemischt/u)).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Ausrichtung" }))
+    .toHaveTextContent("gemischt");
   await expect
     .element(page.getByRole("textbox", { name: "Neigung der Module" }))
     .toHaveValue("15,0");
-  await page.getByRole("radio", { name: "Hochkant" }).click();
+  await selectChoice("Ausrichtung", "Hochkant");
 
   expect(entered).toEqual([{ ids: [13, 22], property: "orientation", value: "portrait" }]);
 });

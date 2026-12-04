@@ -10,7 +10,8 @@ import {
   type Vec3,
 } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
-import { playFrame, settle } from "../motion/clock.harness.ts";
+import { playFrame } from "../motion/clock.harness.ts";
+import { applyChoice } from "../components/choice-picker.harness.ts";
 
 /** The frames drawn and the indexed draws they made since it was last asked: the studio's
  * composer renders once for each frame, and a frame draws each of the engine's meshes in each of
@@ -108,9 +109,7 @@ export async function chooseLevel(name: string): Promise<void> {
   }
 
   await userEvent.click(page.getByRole("button", { name: "Ebenen" }));
-  await userEvent.click(page.getByRole("menuitemradio", { name, exact: true }));
-  // The menu leaves on a frame; until it has, its scroll lock holds the page's pointer events.
-  await settle(() => page.getByRole("menu").query() === null);
+  await applyChoice("Ebenen", name);
 }
 
 export const wasm = await fetchWasm();
@@ -191,3 +190,7 @@ export async function addOnHouse(name: string): Promise<void> {
   await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }).first());
   await plusAdd(name);
 }
+
+export { applyChoice };
+
+export { selectChoice } from "./choice.harness.ts";

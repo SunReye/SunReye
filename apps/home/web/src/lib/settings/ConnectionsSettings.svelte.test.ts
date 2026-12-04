@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { applyChoice } from "../components/choice-picker.harness.ts";
 import "../../app.css";
 import { connect, type Transport } from "../api/core.ts";
 import Dashboard from "../dashboard/Dashboard.svelte";
@@ -47,8 +48,7 @@ test("an admin adds an MQTT connection with its credentials", async () => {
   await settings.getByRole("button", { name: "Verbindung hinzufügen" }).click();
   await userEvent.fill(settings.getByRole("textbox", { name: "Name" }), "EVCC");
   await userEvent.click(settings.getByRole("combobox", { name: "Übertragung" }));
-  await userEvent.click(page.getByRole("option", { name: "mqtt", exact: true }));
-  await closed(page.getByRole("listbox"));
+  await applyChoice("Übertragung", "mqtt");
   await userEvent.fill(settings.getByRole("textbox", { name: "Host" }), "evcc.lan");
   await userEvent.fill(settings.getByRole("textbox", { name: "Topic-Wurzel" }), "evcc");
   await userEvent.fill(settings.getByRole("textbox", { name: "Benutzername" }), "sunreye");
@@ -71,8 +71,7 @@ test("on an MQTT connection the admin adds an EVCC device by its loadpoint", asy
   await devices.getByRole("button", { name: "Gerät hinzufügen" }).click();
   await devices.getByRole("button", { name: "Auf einer Verbindung hinzufügen" }).click();
   await userEvent.click(devices.getByRole("combobox", { name: "Verbindung" }));
-  await userEvent.click(page.getByRole("option", { name: "EVCC · mqtt", exact: true }));
-  await closed(page.getByRole("listbox"));
+  await applyChoice("Verbindung", "EVCC · mqtt");
   await devices.getByRole("button", { name: "Profil", exact: true }).click();
   await userEvent.fill(page.getByRole("searchbox", { name: "Profil suchen" }), "evcc");
   await page.getByRole("button", { name: /^Loadpoint/u }).click();

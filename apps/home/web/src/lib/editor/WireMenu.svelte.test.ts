@@ -8,6 +8,7 @@ import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import EditorModules from "../../../../../../packages/builder/src/editor/EditorModules.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
+import { selectChoice } from "./choice.harness.ts";
 import Harness from "./menu.harness.svelte";
 
 test("the menu says how many modules are to wire and offers each string by its name", async () => {
@@ -88,12 +89,12 @@ test("a module's page changes its string to another, a new one or none", async (
     },
   });
 
-  const strings = page.getByRole("group", { name: "String" });
+  const strings = page.getByRole("button", { name: "String" });
 
-  await expect.element(strings.getByRole("radio", { name: "Süd" })).toBeChecked();
-  await strings.getByRole("radio", { name: "Ost" }).click();
-  await strings.getByRole("radio", { name: "Neuer String" }).click();
-  await strings.getByRole("radio", { name: "Kein String" }).click();
+  await expect.element(strings).toHaveTextContent("Süd");
+  await selectChoice("String", "Ost");
+  await selectChoice("String", "Neuer String");
+  await selectChoice("String", "Kein String");
 
   expect(entered).toEqual([
     { wire: [15], into: 22 },

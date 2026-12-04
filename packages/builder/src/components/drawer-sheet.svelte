@@ -11,12 +11,14 @@
   let {
     open = $bindable(false),
     label,
+    id,
     titled = false,
     children,
     class: className = "",
   }: {
     open?: boolean;
     label: string;
+    id?: string;
     /** Shows the label as the heading. */
     titled?: boolean;
     children: Snippet;
@@ -24,22 +26,32 @@
   } = $props();
 
   let sheet: HTMLElement | null = $state(null);
+  const nested = Drawer.inDrawerContent();
+  const Root = nested ? Drawer.NestedRoot : Drawer.Root;
 </script>
 
-<Drawer.Root bind:open shouldScaleBackground={false} onRelease={() => haptics.soft()}>
+<Root bind:open shouldScaleBackground={false} onRelease={() => haptics.soft()}>
   <Drawer.Content
     bind:ref={sheet}
+    {...id === undefined ? {} : { id }}
     tabindex={-1}
     data-still={motion.still || undefined}
     onOpenAutoFocus={() => {
       // Focus the drawer, not its first control: opening should not paint a focus ring.
       sheet?.focus();
     }}
-    class="glass-ambient mx-auto max-w-xl outline-none pb-[max(1rem,env(safe-area-inset-bottom))] {className}"
+    class={[
+      "glass-ambient mx-auto max-w-xl outline-none pb-[max(1rem,env(safe-area-inset-bottom))]",
+      nested &&
+        "data-[vaul-drawer-direction=bottom]:max-h-[min(calc(70dvh-var(--bar-clear,0px)),720px)]",
+      className,
+    ]}
   >
-    <Drawer.Title class={titled ? "px-4 pt-3 pb-3 text-[15px] leading-snug" : "sr-only"}>
+    <Drawer.Title
+      class={titled ? "px-4 pt-3 pb-3 text-center text-[15px] leading-snug" : "sr-only"}
+    >
       {label}
     </Drawer.Title>
     {@render children()}
   </Drawer.Content>
-</Drawer.Root>
+</Root>

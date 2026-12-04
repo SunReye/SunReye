@@ -38,7 +38,7 @@ const PICKERS = [
       });
 
       await screen.getByRole("combobox", { name: "Transport" }).click();
-      await expect.element(page.getByRole("option", { name: "Modbus TCP" })).toBeVisible();
+      await expect.element(page.getByRole("spinbutton", { name: "Transport" })).toBeVisible();
     },
   ],
   [
@@ -91,11 +91,11 @@ const PICKERS = [
   ],
 ] as const;
 
-test.each(PICKERS)("with a mouse a %s is a popover", async (_name, open) => {
+test.each(PICKERS)("with a mouse a %s is a dialog", async (_name, open) => {
   await page.viewport(1280, 800);
   await open();
 
-  expect(drawer()).toBeNull();
+  await expect.element(page.getByRole("dialog")).toHaveAttribute("data-slot", "dialog-content");
 });
 
 // Last: touch emulation cannot be undone (pointer stays `none`).

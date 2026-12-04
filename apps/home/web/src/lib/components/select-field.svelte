@@ -1,17 +1,11 @@
-<!--
-  One choice from a list, as the kit's Select: the trigger shows the chosen option's label, or the
-  value itself where no option has it. The list is overlay glass with a mouse and a bottom drawer
-  on touch, as the shell's input decides (ADR 21). Callers give options and take the change; the
-  parts stay in here. A `field` shows its label above, as a form's field.
--->
+<!-- A form select that opens the shared value picker. -->
 <script lang="ts" generics="Value extends string">
   import type { Snippet } from "svelte";
-  import { input } from "@sunreye/builder/controls";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import { ChoicePicker } from "@sunreye/builder/controls";
+  import { Button } from "@sunreye/ui/button";
   import FormField from "./form-field.svelte";
-  import { sections, type Choice } from "./select/choices.ts";
-  import SelectDrawer from "./select/select-drawer.svelte";
-  import SelectPopover from "./select/select-popover.svelte";
-  import * as Select from "./ui/select/index.js";
+  import type { Choice } from "./select/choices.ts";
 
   let {
     value = $bindable(),
@@ -45,37 +39,35 @@
   } = $props();
 
   let open = $state(false);
+  const popup = $props.id();
 
   const shown = $derived(options.find((option) => option.value === value)?.label ?? value);
-  const runs = $derived(sections(options));
 
-  function choose(next: string): void {
-    const chosen = options.find((option) => option.value === next);
+  function choose(next: Value): void {
+    if (next === value) return;
 
-    open = false;
-
-    if (chosen === undefined || chosen.value === value) return;
-
-    value = chosen.value;
-    onchange?.(chosen.value);
+    value = next;
+    onchange?.(next);
   }
 </script>
 
 {#snippet select(at: string | undefined)}
-  <!-- On touch the trigger opens the drawer below; the kit's list is left out. -->
-  <Select.Root type="single" {value} bind:open onValueChange={choose} {disabled}>
-    <Select.Trigger
-      {...at === undefined ? {} : { id: at }}
-      aria-label={field ? undefined : label}
-      {size}
-      class={[field && "w-full", className]}
-    >
-      <span class="truncate">{shown}</span>
-    </Select.Trigger>
-    {#if input.overlay === "popover"}
-      <SelectPopover sections={runs} {note} {item} />
-    {/if}
-  </Select.Root>
+  <Button
+    {...at === undefined ? {} : { id: at }}
+    aria-label={field ? undefined : label}
+    role="combobox"
+    aria-controls={open ? popup : undefined}
+    aria-haspopup="dialog"
+    aria-expanded={open}
+    variant="outline"
+    {size}
+    disabled={disabled || options.length === 0}
+    class={["min-w-0 justify-between gap-2", field && "w-full", className]}
+    onclick={() => (open = true)}
+  >
+    <span class="truncate">{shown}</span>
+    <ChevronDown class="shrink-0 text-muted-foreground" />
+  </Button>
 {/snippet}
 
 {#if field}
@@ -88,14 +80,13 @@
   {@render select(id)}
 {/if}
 
-{#if input.overlay === "drawer"}
-  <SelectDrawer
-    bind:open
-    label={label ?? ""}
-    {value}
-    sections={runs}
-    {note}
-    {item}
-    onpick={choose}
-  />
-{/if}
+<ChoicePicker
+  bind:open
+  label={label ?? shown}
+  {value}
+  {options}
+  {note}
+  {item}
+  id={popup}
+  onchoose={choose}
+/>

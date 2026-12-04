@@ -5,7 +5,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { Button } from "@sunreye/ui/button";
-  import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
+  import ChoicePicker from "../components/choice-picker.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
   import { wireInput } from "./wire-actions.ts";
@@ -22,30 +22,34 @@
     onact: (action: Action) => void;
   } = $props();
 
+  let open = $state(false);
+
+  const choices = $derived(
+    Array.from({ length: device.inputs }, (_, at) => ({
+      value: at + 1,
+      label: m.editor_wire_input({ input: at + 1 }),
+    })),
+  );
+
   const label = $derived(
     input === undefined ? m.editor_wire_no_input() : m.editor_wire_input({ input }),
   );
 </script>
 
-<DropdownMenu.Root>
-  <DropdownMenu.Trigger>
-    {#snippet child({ props })}
-      <Button {...props} variant="ghost" class="shrink-0 gap-1">
-        {label}
-        <ChevronDown class="size-4" />
-      </Button>
-    {/snippet}
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Content align="start" class="w-44">
-    {#each { length: device.inputs }, at (at)}
-      <DropdownMenu.Item
-        class="min-h-10"
-        onSelect={() => {
-          onact(wireInput(device.id, at + 1));
-        }}
-      >
-        {m.editor_wire_input({ input: at + 1 })}
-      </DropdownMenu.Item>
-    {/each}
-  </DropdownMenu.Content>
-</DropdownMenu.Root>
+<Button
+  variant="ghost"
+  class="shrink-0 gap-1"
+  aria-haspopup="dialog"
+  aria-expanded={open}
+  onclick={() => (open = true)}
+>
+  {label}
+  <ChevronDown class="size-4" />
+</Button>
+<ChoicePicker
+  bind:open
+  label={m.editor_string_input()}
+  options={choices}
+  value={input}
+  onchoose={(next) => onact(wireInput(device.id, next))}
+/>

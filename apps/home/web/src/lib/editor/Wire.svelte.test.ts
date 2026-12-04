@@ -13,7 +13,14 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, realTimers, settle } from "../motion/clock.harness.ts";
-import { above, chooseLevel, keepOpening, onDesktop, onPage } from "./canvas.harness.ts";
+import {
+  above,
+  applyChoice,
+  chooseLevel,
+  keepOpening,
+  onDesktop,
+  onPage,
+} from "./canvas.harness.ts";
 import { holdDown, press, releaseAt } from "./pointer.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET, microInverterTyped } from "./modules.harness.ts";
@@ -149,7 +156,7 @@ test("a string drawn takes the inverter's first input, and the bar puts it on an
   const bar = page.getByRole("toolbar", { name: "Verdrahten" });
 
   await userEvent.click(bar.getByRole("button", { name: "Eingang 1" }));
-  await userEvent.click(page.getByRole("menuitem", { name: "Eingang 2" }));
+  await applyChoice("Eingang", "Eingang 2");
 
   await expect.element(bar.getByRole("button", { name: "Eingang 2" })).toBeVisible();
 });

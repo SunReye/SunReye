@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { applyChoice } from "../components/choice-picker.harness.ts";
 // The chart is laid out by the SPA's utilities.
 import "../../app.css";
 import { settled } from "../api/settled.harness.ts";
@@ -172,23 +173,16 @@ test("lines are picked inverter first, then MPPT input, then string, with estima
   await expect.element(line).toHaveTextContent("Gesamt");
   await line.click();
 
-  const menu = page.getByRole("listbox");
+  const menu = page.getByRole("dialog", { name: "Linie" });
 
   await expect.element(menu).toBeVisible();
 
-  await expect.element(menu.getByRole("group", { name: "MPPT 1" })).toBeVisible();
-  await expect.element(menu.getByRole("group", { name: "MPPT 2" })).toBeVisible();
-  await expect
-    .element(menu.getByRole("group", { name: "MPPT 1" }).getByRole("option", { name: /south/u }))
-    .toBeVisible();
-  await expect
-    .element(menu.getByRole("group", { name: "MPPT 2" }).getByRole("option", { name: /east/u }))
-    .toBeVisible();
+  await expect.element(menu.getByRole("spinbutton", { name: "Linie" })).toBeVisible();
   // One explanation for the mark, none repeated on each line.
   await expect.element(menu.getByText(/werden zusammen gemessen/u)).toBeVisible();
   expect(document.body.textContent).not.toContain("geschätzt)");
 
-  await menu.getByRole("option", { name: /south/u }).click();
+  await applyChoice("Linie", "south ≈");
 
   await expect
     .poll(() => transport.asked)

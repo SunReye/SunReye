@@ -1,22 +1,13 @@
-<!--
-  A calendar day, picked from the kit's Calendar in a popover with a mouse and a bottom drawer on
-  touch (ADR 21): the trigger shows the day in the app's language, and days outside `min`–`max`
-  cannot be picked. Days are ISO dates (2026-11-13).
-
-  `field` is an outlined button; `compact` a ghost one that drops this year and steps years from
-  dropdowns; `row` a settings row under its label.
--->
+<!-- An hour-independent date field with the shared picker shell (ADR 21). -->
 <script lang="ts">
   import { CalendarDate, parseDate, type DateValue } from "@internationalized/date";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import { getLocale } from "../paraglide/runtime.js";
-  import { input } from "../shell/input.svelte.ts";
-  import { Button, buttonVariants } from "@sunreye/ui/button";
-  import DrawerSheet from "./drawer-sheet.svelte";
+  import { Button } from "@sunreye/ui/button";
+  import ResponsiveSheet from "./responsive-sheet.svelte";
   import { Calendar } from "@sunreye/ui/calendar";
   import * as Item from "@sunreye/ui/item";
-  import { FEEDBACK, SELECTED } from "@sunreye/ui/pressable";
-  import * as Popover from "@sunreye/ui/popover";
+  import { FEEDBACK, Pressable, SELECTED } from "@sunreye/ui/pressable";
 
   let {
     value,
@@ -57,8 +48,6 @@
       button: "outline",
       trigger: "justify-start font-normal",
       icon: "text-muted-foreground",
-      content: "w-auto p-0",
-      align: "start",
       caption: "label",
       foot: "border-t border-border/60 p-2",
       shortcut: "w-full",
@@ -67,8 +56,6 @@
       button: "ghost",
       trigger: "shrink-0",
       icon: "",
-      content: "w-auto gap-2 p-2",
-      align: "start",
       caption: "dropdown",
       foot: "contents",
       shortcut: "self-start",
@@ -77,8 +64,6 @@
       button: "outline",
       trigger: "",
       icon: "",
-      content: "w-auto p-0",
-      align: "end",
       caption: "label",
       foot: "border-t border-border/60 p-2",
       shortcut: "w-full",
@@ -158,56 +143,49 @@
   }
 </script>
 
-<Popover.Root bind:open>
-  {#if variant === "row"}
-    <Item.Root class="rounded-none border-0">
-      {#snippet child({ props })}
-        <Popover.Trigger
-          {...props}
-          class={[props.class, "flex-nowrap text-left", FEEDBACK, open && SELECTED, className]}
-        >
-          <Item.Content class="min-w-0">
-            <Item.Title class="text-[15px] font-normal">{label}</Item.Title>
-          </Item.Content>
-          <Item.Actions class="gap-2 text-[15px] font-medium tabular-nums">
-            {text}
-            <CalendarDays class="size-4 text-muted-foreground" />
-          </Item.Actions>
-        </Popover.Trigger>
-      {/snippet}
-    </Item.Root>
-  {:else}
-    <Popover.Trigger
-      aria-label={named}
-      class={buttonVariants({
-        variant: look.button,
-        size: "sm",
-        class: [look.trigger, "tabular-nums", className],
-      })}
-    >
-      <CalendarDays data-icon="inline-start" class={look.icon} />
-      {text}
-    </Popover.Trigger>
-  {/if}
-  <!-- On touch the trigger opens the drawer below. -->
-  {#if input.overlay === "popover"}
-    <Popover.Content
-      class={look.content}
-      align={look.align}
-      variant={canvas ? "canvas-chip" : "glass"}
-    >
-      {@render calendar()}
-    </Popover.Content>
-  {/if}
-</Popover.Root>
-
-{#if input.overlay === "drawer"}
-  <DrawerSheet bind:open {label} titled>
-    <div class="flex flex-col">
-      {@render calendar()}
-    </div>
-  </DrawerSheet>
+{#if variant === "row"}
+  <Item.Root class="rounded-none border-0">
+    {#snippet child({ props })}
+      <Pressable
+        {...props}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        class={[props.class, "flex-nowrap text-left", FEEDBACK, open && SELECTED, className]}
+        onclick={() => (open = true)}
+      >
+        <Item.Content class="min-w-0">
+          <Item.Title class="text-[15px] font-normal">{label}</Item.Title>
+        </Item.Content>
+        <Item.Actions class="gap-2 text-[15px] font-medium tabular-nums">
+          {text}
+          <CalendarDays class="size-4 text-muted-foreground" />
+        </Item.Actions>
+      </Pressable>
+    {/snippet}
+  </Item.Root>
+{:else}
+  <Button
+    aria-label={named}
+    aria-haspopup="dialog"
+    aria-expanded={open}
+    variant={look.button}
+    size="sm"
+    class={[look.trigger, "tabular-nums", className]}
+    onclick={() => (open = true)}
+  >
+    <CalendarDays data-icon="inline-start" class={look.icon} />
+    {text}
+  </Button>
 {/if}
+
+<ResponsiveSheet bind:open {label} titled picker class={canvas ? "canvas-chip" : ""}>
+  <div
+    class="min-h-0 touch-pan-y overflow-y-auto overscroll-contain px-5 pt-1 pb-2"
+    data-vaul-no-drag
+  >
+    {@render calendar()}
+  </div>
+</ResponsiveSheet>
 
 {#snippet calendar()}
   <Calendar

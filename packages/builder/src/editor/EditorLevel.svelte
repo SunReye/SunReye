@@ -8,13 +8,12 @@
   import type { Action, Entry, View } from "./editor.ts";
   import EditorRows from "./EditorRows.svelte";
   import EditorStrings from "./EditorStrings.svelte";
-  import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
   import EditorEquipment from "./EditorEquipment.svelte";
   import EditorErtrag from "./EditorErtrag.svelte";
   import EditorTypes from "./EditorTypes.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Count, Marked } from "./row-groups.ts";
-  import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
+  import { MICRO_INVERTER_FORM, MODULE_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
 
   let {
     view,
@@ -29,13 +28,17 @@
     /** The objects whose rows are marked: the selection's, or what Back came from. */
     marked: Marked;
     onact: (action: Action) => void;
-    onenter: (entry: Entry) => void;
+    onenter: (entry: Entry) => boolean | void;
     onselect: (id: View["selection"][number]) => void;
     onhover: (id?: View["selection"][number]) => void;
     ondrill: (count: Count) => void;
   } = $props();
 
-  const types = $derived(view.listed.filter(({ kind }) => kind === "moduleType"));
+  const types = $derived(
+    view.listed.flatMap(({ id, kind, label }) =>
+      kind === "moduleType" && label ? [{ id, name: label }] : [],
+    ),
+  );
 </script>
 
 {#if view.level === "ertrag"}
@@ -49,21 +52,38 @@
   <EditorRows {view} {marked} {onact} {onselect} {onhover} {ondrill} />
 {/if}
 {#if view.level === "modules"}
-  <EditorTypes {types} library={view.library} {onenter} />
-  <EditorDeviceTypes
+  <EditorTypes
+    title={m.editor_module_types()}
+    add={m.editor_module_type_add()}
+    none={m.editor_module_types_none()}
+    {types}
+    options={view.library.map((value) => ({ value, label: value.name }))}
+    form={MODULE_FORM}
+    entry={(moduleType) => ({ moduleType })}
+    {onenter}
+  />
+  <EditorTypes
     title={m.editor_optimizer_types()}
+    add={m.editor_optimizer_type_add()}
     none={m.editor_optimizer_types_none()}
     types={view.devices.optimizer.types}
-    library={view.devices.optimizer.library}
+    options={view.devices.optimizer.library.map((value) => ({
+      value,
+      label: `${value.maker} ${value.model}`,
+    }))}
     form={OPTIMIZER_FORM}
     entry={(optimizerType) => ({ optimizerType })}
     {onenter}
   />
-  <EditorDeviceTypes
+  <EditorTypes
     title={m.editor_micro_inverter_types()}
+    add={m.editor_micro_inverter_type_add()}
     none={m.editor_micro_inverter_types_none()}
     types={view.devices.microInverter.types}
-    library={view.devices.microInverter.library}
+    options={view.devices.microInverter.library.map((value) => ({
+      value,
+      label: `${value.maker} ${value.model}`,
+    }))}
     form={MICRO_INVERTER_FORM}
     entry={(microInverterType) => ({ microInverterType })}
     {onenter}

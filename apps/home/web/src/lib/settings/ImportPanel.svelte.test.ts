@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { applyChoice } from "../components/choice-picker.harness.ts";
 import { connect, type ImportStatus, type Transport } from "../api/core.ts";
 import ImportPanel from "./ImportPanel.svelte";
 import { closed } from "../motion/animations.harness.ts";
@@ -92,8 +93,7 @@ test("an archive under /share imports into the chosen device once confirmed, its
 
   await expect.element(pick).toHaveTextContent("Nicht importieren");
   await pick.click();
-  await page.getByRole("option", { name: "Wechselrichter (3)" }).click();
-  await closed(page.getByRole("listbox"));
+  await applyChoice(SLUG, "Wechselrichter (3)");
   await expect.element(pick).toHaveTextContent("Wechselrichter (3)");
   expect(screen.container.querySelectorAll(BROWSER_DEFAULTS)).toHaveLength(0);
   await screen.getByRole("button", { name: "Importieren", exact: true }).click();

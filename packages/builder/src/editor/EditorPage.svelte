@@ -41,7 +41,7 @@
     /** The objects whose rows are marked in a list: the selection's, or what Back came from. */
     marked: Marked;
     onact: (action: Action) => void;
-    onenter: (entry: Entry) => void;
+    onenter: (entry: Entry) => boolean | void;
     onselect: (id: Id) => void;
     onhover: (id: Id | undefined) => void;
     ondrill: (count: Count) => void;

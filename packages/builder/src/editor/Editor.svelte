@@ -235,7 +235,7 @@
 
   /** A value entered in the inspector. */
   function enter(entry: Entry) {
-    editor?.enter(entry);
+    return editor?.enter(entry);
   }
 
   /** A row of the inspector's list clicked: its object is selected. */

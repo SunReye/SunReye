@@ -3,6 +3,7 @@
   nearest one. Off-centre rows shrink and fade. Rendering runs only while it moves.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { spring, VelocityTracker } from "../../animate.ts";
   import { haptics } from "@sunreye/ui/haptics";
   import { motion } from "../../motion/tier.svelte.ts";
@@ -20,8 +21,9 @@
     onlive,
     marker = "label",
     class: className = "",
+    item,
   }: {
-    rows: Rows;
+    rows: Pick<Rows, "count" | "at">;
     index?: number;
     /** The row of the device's value: it keeps a faint marker. */
     current?: number | undefined;
@@ -33,10 +35,20 @@
     /** How the device's row is marked: "now" beside it, or a dot where two wheels sit side by side. */
     marker?: "label" | "dot";
     class?: string;
+    item?: Snippet<[number]> | undefined;
   } = $props();
 
   const count = $derived(rows.count);
   const label = (i: number) => format(rows.at(i));
+
+  function tone(row: number, distance: number): readonly (string | false)[] {
+    return [
+      "line-clamp-2 min-w-0 px-3 text-center wrap-anywhere",
+      row === current && marker === "label" && "mx-14",
+      distance < 0.5 ? "text-foreground" : "text-muted-foreground",
+    ];
+  }
+
   const ROW = 44;
   const ROWS = 5;
 
@@ -284,7 +296,10 @@
         Math.min(0.4, ad * 0.12)})"
       style:opacity={Math.max(0, 1 - ad * 0.34)}
     >
-      <span class={[ad < 0.5 ? "text-foreground" : "text-muted-foreground"]}>{label(i)}</span>
+      <span class={tone(i, ad)}>
+        <span class:hidden={item !== undefined}>{label(i)}</span>
+        {@render item?.(rows.at(i))}
+      </span>
       {#if i === current && marker === "dot"}
         <span
           class="absolute left-2 size-1 rounded-full bg-muted-foreground/70"

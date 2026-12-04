@@ -1,0 +1,52 @@
+diff --git a/dist/components/drawer/drawer-nested.svelte b/dist/components/drawer/drawer-nested.svelte
+index 11a17f5b63392155f949bb4ee360b38e7353e3e7..143c81ed5645a208c721e8e259b70e89ccc99146 100644
+--- a/dist/components/drawer/drawer-nested.svelte
++++ b/dist/components/drawer/drawer-nested.svelte
+@@ -9,8 +9,10 @@
+ 		activeSnapPoint = $bindable(null),
+ 		onOpenChange = noop,
+ 		onDrag = noop,
++		onRelease = noop,
++		animateParent = true,
+ 		...restProps
+-	}: Omit<RootProps, "nested" | "onRelease" | "onClose"> = $props();
++	}: Omit<RootProps, "nested" | "onClose"> & { animateParent?: boolean } = $props();
+ 
+ 	const rootState = DrawerContext.get();
+ 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+@@ -21,17 +23,22 @@
+ 	bind:activeSnapPoint
+ 	bind:open
+ 	nested
+-	onClose={() => rootState.onNestedOpenChange(false)}
++	onClose={() => {
++		if (animateParent) rootState.onNestedOpenChange(false);
++	}}
+ 	onDrag={(e, p) => {
+-		rootState.onNestedDrag(e, p);
++		if (animateParent) rootState.onNestedDrag(e, p);
+ 		onDrag(e, p);
+ 	}}
+ 	onOpenChange={(o) => {
+-		if (o) {
++		if (o && animateParent) {
+ 			rootState.onNestedOpenChange(o);
+ 		}
+ 		onOpenChange(o);
+ 	}}
+-	onRelease={rootState.onNestedRelease}
++	onRelease={(event, open) => {
++		if (animateParent) rootState.onNestedRelease(event, open);
++		onRelease(event, open);
++	}}
+ 	{...rest}
+ />
+diff --git a/dist/components/drawer/drawer-nested.svelte.d.ts b/dist/components/drawer/drawer-nested.svelte.d.ts
+index fbe86bbae86109b17909d25408da3baae26825fa..8a9ff3b71bfc2deb9a11a131925dff965217a999 100644
+--- a/dist/components/drawer/drawer-nested.svelte.d.ts
++++ b/dist/components/drawer/drawer-nested.svelte.d.ts
+@@ -1,3 +1,3 @@
+-declare const DrawerNested: import("svelte").Component<Omit<import("./types").DrawerRootPropsWithoutHTML, "onRelease" | "nested" | "onClose">, {}, "open" | "activeSnapPoint">;
++declare const DrawerNested: import("svelte").Component<Omit<import("./types").DrawerRootPropsWithoutHTML, "nested" | "onClose"> & { animateParent?: boolean }, {}, "open" | "activeSnapPoint">;
+ type DrawerNested = ReturnType<typeof DrawerNested>;
+ export default DrawerNested;

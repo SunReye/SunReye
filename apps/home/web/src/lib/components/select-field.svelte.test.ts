@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { cdp, page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../app.css";
-import { closed } from "../motion/animations.harness.ts";
+import { applyChoice } from "./choice-picker.harness.ts";
 import SelectField from "./select-field.svelte";
 
 const OPTIONS = [
@@ -37,7 +37,7 @@ test("a field shows its label above a full-width trigger, and gives back the pic
   expect(below?.width).toBe(screen.container.getBoundingClientRect().width);
 
   await trigger.click();
-  await page.getByRole("option", { name: "MQTT" }).click();
+  await applyChoice("Transport", "MQTT");
 
   expect(picked).toEqual(["mqtt"]);
   await expect.element(trigger).toHaveTextContent("MQTT");
@@ -58,7 +58,7 @@ const LINES = [
   { value: "mppt2", label: "Ganzer Eingang", group: "MPPT 2" },
 ];
 
-test("options under a heading are its group, and a note stands at the list's foot", async () => {
+test("group names distinguish duplicate options in the wheel", async () => {
   const screen = await render(SelectField, {
     label: "Linie",
     value: "total",
@@ -68,15 +68,16 @@ test("options under a heading are its group, and a note stands at the list's foo
 
   await screen.getByRole("combobox", { name: "Linie" }).click();
 
-  const list = page.getByRole("listbox");
+  const dialog = page.getByRole("dialog", { name: "Linie" });
+  const wheel = dialog.getByRole("spinbutton", { name: "Linie" });
 
+  await expect.element(dialog).toHaveAttribute("data-slot", "dialog-content");
+  await expect.element(wheel).toHaveAttribute("aria-valuetext", "Gesamt");
+  await expect.element(dialog.getByText("≈ geschätzt")).toBeVisible();
+  await applyChoice("Linie", "MPPT 2 · Ganzer Eingang");
   await expect
-    .element(list.getByRole("group", { name: "MPPT 1" }).getByRole("option", { name: "Süd ≈" }))
-    .toBeVisible();
-  await expect
-    .element(list.getByRole("group", { name: "MPPT 2" }).getByRole("option"))
+    .element(screen.getByRole("combobox", { name: "Linie" }))
     .toHaveTextContent("Ganzer Eingang");
-  await expect.element(page.getByText("≈ geschätzt")).toBeVisible();
 });
 
 test("an option draws as its caller's row, and a disabled field does not open", async () => {
@@ -92,7 +93,7 @@ test("an option draws as its caller's row, and a disabled field does not open", 
   });
 
   await screen.getByRole("combobox", { name: "Transport" }).click();
-  await expect.element(page.getByRole("option", { name: "Modbus TCP!" })).toBeVisible();
+  await expect.element(page.getByRole("dialog").getByText("MQTT!")).toBeVisible();
 
   await screen.unmount();
 
@@ -125,15 +126,14 @@ test("on touch the list is a drawer: a pick gives it back and closes the drawer"
 
     await screen.getByRole("combobox", { name: "Transport" }).click();
 
-    const list = page.getByRole("listbox", { name: "Transport" });
+    const dialog = page.getByRole("dialog", { name: "Transport" });
+    const wheel = dialog.getByRole("spinbutton", { name: "Transport" });
 
-    await expect
-      .element(list.getByRole("option", { name: "Modbus TCP" }))
-      .toHaveAttribute("aria-selected", "true");
-    await list.getByRole("option", { name: "MQTT" }).click();
+    await expect.element(dialog).toHaveAttribute("data-slot", "drawer-content");
+    await expect.element(wheel).toHaveAttribute("aria-valuetext", "Modbus TCP");
+    await applyChoice("Transport", "MQTT");
 
     expect(picked).toEqual(["mqtt"]);
-    await closed(list);
     await expect
       .element(screen.getByRole("combobox", { name: "Transport" }))
       .toHaveTextContent("MQTT");
@@ -156,12 +156,13 @@ test("on touch the drawer keeps the groups and the note", async () => {
 
     await screen.getByRole("combobox", { name: "Linie" }).click();
 
-    const list = page.getByRole("listbox", { name: "Linie" });
+    const dialog = page.getByRole("dialog", { name: "Linie" });
 
+    await expect.element(dialog.getByText("≈ geschätzt")).toBeVisible();
+    await applyChoice("Linie", "MPPT 1 · Süd ≈");
     await expect
-      .element(list.getByRole("group", { name: "MPPT 1" }).getByRole("option", { name: "Süd ≈" }))
-      .toBeVisible();
-    await expect.element(page.getByText("≈ geschätzt")).toBeVisible();
+      .element(screen.getByRole("combobox", { name: "Linie" }))
+      .toHaveTextContent("Süd ≈");
   } finally {
     await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   }

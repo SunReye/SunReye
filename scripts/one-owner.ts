@@ -78,7 +78,6 @@ export const RULES: readonly Rule[] = [
       "components/sort-head.svelte": "A sort chosen, `selection`.",
       "components/value-editor/editor-body.svelte":
         "The editor opening, `nudge`, and its apply, `light`.",
-      "components/value-editor/enum-list.svelte": "A value chosen, `selection`.",
       "components/value-editor/wheel.svelte": "A wheel crossing a step, `selection`.",
       "chart-reading/reader.svelte.ts": "A reading crossing a band, `selection` (ADR 21).",
       "range/RangePane.svelte": "A finger paging the range, `selection`.",

@@ -100,7 +100,7 @@ test("a module's warning of no free input stands under its string", async () => 
     onenter: ignored,
   });
 
-  const string = page.getByRole("group", { name: "String" });
+  const string = page.getByRole("button", { name: "String" });
   const warning = page.getByText("Kein Eingang des Wechselrichters ist frei.");
 
   await expect.element(warning).toBeVisible();

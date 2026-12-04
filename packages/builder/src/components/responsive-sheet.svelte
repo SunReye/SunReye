@@ -1,10 +1,11 @@
 <!--
-  A form or picker (ADR 21): a Dialog wherever the shell shows its rail (a mouse, or touch from
-  768 px), a bottom drawer under the phone's bar. The shell's rule, so every caller agrees.
+  A form or picker (ADR 21): a dialog by the rail, and a bottom drawer on a phone or inside another
+  drawer on touch.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import * as Dialog from "@sunreye/ui/dialog";
+  import { inDrawerContent } from "@sunreye/ui/drawer";
   import { motion } from "../motion/tier.svelte.ts";
   import { input } from "../shell/input.svelte.ts";
   import DrawerSheet from "./drawer-sheet.svelte";
@@ -12,29 +13,45 @@
   let {
     open = $bindable(false),
     label,
+    id,
     titled = false,
+    picker = false,
     children,
     class: className = "",
   }: {
     open?: boolean;
     label: string;
+    id?: string | undefined;
     /** Shows the label as the heading; a form that names itself keeps it for screen readers. */
     titled?: boolean;
+    /** Pickers use the same touch drawer at every width. */
+    picker?: boolean;
     children: Snippet;
     class?: string;
   } = $props();
 
   let dialog: HTMLElement | null = $state(null);
+  const nested = inDrawerContent();
+
+  const useDrawer = $derived(
+    input.shell === "bar" || ((nested || picker) && input.overlay === "drawer"),
+  );
+
+  const identity = $derived(id === undefined ? {} : { id });
+  const heading = $derived(titled ? "px-4 pt-4 text-center text-[15px] leading-snug" : "sr-only");
 </script>
 
-{#if input.shell === "bar"}
-  <DrawerSheet bind:open {label} {titled} class={className}>{@render children()}</DrawerSheet>
+{#if useDrawer}
+  <DrawerSheet bind:open {label} {...identity} {titled} class={className}>
+    {@render children()}
+  </DrawerSheet>
 {:else}
   <Dialog.Root bind:open>
     <Dialog.Content
       bind:ref={dialog}
+      {...identity}
       tabindex={-1}
-      showCloseButton={false}
+      showCloseButton={picker}
       data-still={motion.still || undefined}
       onOpenAutoFocus={(e) => {
         // Focus the dialog, not its first control: a mouse open should not paint a focus ring.
@@ -43,7 +60,7 @@
       }}
       class="glass-ambient flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 {className}"
     >
-      <Dialog.Title class={titled ? "px-4 pt-4 text-[15px] leading-snug" : "sr-only"}>
+      <Dialog.Title class={heading}>
         {label}
       </Dialog.Title>
       <!-- The glass keeps its edge; the content scrolls and fades inside it (ADR 21). -->

@@ -1,11 +1,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM, used in place. */
-import { createRawSnippet } from "svelte";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createRawSnippet, flushSync } from "svelte";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { cdp, page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../app.css";
 import { haptics } from "@sunreye/ui/haptics";
-import { closed, finish } from "../motion/animations.harness.ts";
+import { closed, finish, holdEntrances } from "../motion/animations.harness.ts";
 import { motion } from "../../../../../../packages/builder/src/motion/tier.svelte.ts";
 import DrawerSheet from "../../../../../../packages/builder/src/components/drawer-sheet.svelte";
 import { held, press } from "./drawer.harness.ts";
@@ -86,7 +86,7 @@ test("a pull down closes the drawer with a soft tap", async () => {
 test("closed after a small drag, the drawer slides out without coming back", async () => {
   await cdp().send("Emulation.setEmulatedMedia", { features: [] });
 
-  const { rerender } = await opened();
+  await opened();
   const drawer = sheet().element();
 
   // A tap's finger slop: the drawer follows it a few px and settles back on the lift.
@@ -94,13 +94,17 @@ test("closed after a small drag, the drawer slides out without coming back", asy
 
   const settling = drawer.getAnimations();
 
-  await rerender({ open: false });
-  // The slide out has started.
-  await expect.poll(() => drawer.getAnimations().some((a) => !settling.includes(a))).toBe(true);
+  onTestFinished(holdEntrances());
+  flushSync(() => {
+    drawer.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+
+  const moving = drawer.getAnimations();
+
+  expect(moving).toContainEqual(expect.objectContaining({ animationName: "slideToBottom" }));
 
   // Every motion on the drawer held, then played through together a frame at a time; the tap's
   // click lands a few frames after the lift, so the settle runs that far ahead.
-  const moving = drawer.getAnimations();
   const LEAD = 50;
   const end = Math.max(...moving.map((a) => Number(a.effect?.getComputedTiming().endTime)));
   const tops: number[] = [];
@@ -117,6 +121,7 @@ test("closed after a small drag, the drawer slides out without coming back", asy
 
   expect(rises).toEqual([]);
   expect(tops.at(-1)).toBeGreaterThan(tops[0]! + 100);
+  await closed(sheet());
 });
 
 test("the scrim dims the page without blurring it", async () => {

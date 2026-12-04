@@ -178,7 +178,7 @@ The first integration build rendered browser defaults: plain links for navigatio
 - **One card** (2026-11-21): every card is the dashboard's, the kit's card in ambient glass. No screen draws a glass surface of its own.
 - **Picking one from a list** in a form is a select field; a menu holds actions only. **(amended 2026-12-02, spec #967's grilling)** The builder's context menu is the exception: a submenu may tick one of a few where the inspector holds the same choice as a select field (ADR 31). Rows in Controls, Settings and the builder's inspector keep the value editor (above).
 - **Reading a chart** runs on one pointer reading: the hold before a finger reads, the rule and the `selection` tick as the reading crosses a band are the same on every chart.
-- **Drawer or popover** is one decision, by input (above), which every overlay asks.
+- **(amended 2026-12-04)** Value and select pickers share a centred heading, pending value, wheel and Apply. They open in a Drawer on touch and a Dialog with a mouse. A front drawer leaves the drawers behind it in place. Date and searchable pickers use the same shell for their calendar or search. Menus still hold actions.
 - **A placeholder** stands at the size of what replaces it, loading and empty alike.
 - **A figure** on any screen is the same component as the same figure elsewhere: the stat strip for facts, the animated number for a figure that changes in place.
 - **A link** inside text is one link, with one focus ring.

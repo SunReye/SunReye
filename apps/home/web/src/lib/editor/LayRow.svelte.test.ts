@@ -10,7 +10,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, frames, realTimers, settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening, onCanvas, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onCanvas, onDesktop, selectChoice } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET } from "./modules.harness.ts";
 import { press } from "./pointer.harness.ts";
@@ -134,8 +134,8 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
   await settle(() => page.getByRole("complementary").query() !== null);
   await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
-  await userEvent.click(page.getByRole("radio", { name: "Quer" }));
-  await userEvent.click(page.getByRole("radio", { name: "Zentriert" }));
+  await selectChoice("Neue Module liegen", "Quer");
+  await selectChoice("Reihen", "Zentriert");
 
   const gap = page.getByRole("textbox", { name: "Abstand der Module" });
 
@@ -152,7 +152,9 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
   );
 
   // The face holds its field now: its orientation is the field's, offered on the field's page.
-  await expect.element(page.getByRole("radio", { name: "Quer" })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("radio", { name: "Zentriert" })).toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: "Neue Module liegen" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Reihen" })).toHaveTextContent("Zentriert");
   await expect.element(page.getByRole("textbox", { name: "Freihalteabstand" })).toHaveValue("30");
 });

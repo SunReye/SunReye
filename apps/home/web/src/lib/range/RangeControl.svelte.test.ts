@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { cdp, page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { applyChoice } from "../components/choice-picker.harness.ts";
 import "../../app.css";
 import type { Bounds, Kind, Ranged } from "./range.ts";
 import { haptics } from "@sunreye/ui/haptics";
@@ -85,7 +86,7 @@ test("a custom range shows its bounds by date and hour", async () => {
   const screen = await render(RangeControl, { model: c.model });
 
   await screen.getByRole("combobox", { name: "Von Uhrzeit" }).click();
-  await page.getByRole("option", { name: "8 Uhr", exact: true }).click();
+  await applyChoice("Von Uhrzeit", "8 Uhr");
 
   expect(changes).toEqual([["2026-11-03", "2026-11-05", 8, 24]]);
 });
@@ -154,3 +155,34 @@ test.each([400, 470, 520])(
     }
   },
 );
+
+test("the forecast's start hour uses the shared wheel drawer on touch", async () => {
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await page.viewport(390, 844);
+
+  try {
+    const changed = vi.fn();
+
+    const c = control("custom", {
+      ...BOUNDS,
+      onchange: (from, to, start, end) => {
+        changed(from, to, start, end);
+      },
+    });
+
+    const screen = await render(RangeControl, { model: c.model });
+
+    await screen.getByRole("combobox", { name: "Von Uhrzeit" }).click();
+
+    const picker = page.getByRole("dialog", { name: "Von Uhrzeit" });
+
+    await expect.element(picker).toHaveAttribute("data-slot", "drawer-content");
+    await expect.element(picker.getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "0 Uhr");
+    await applyChoice("Von Uhrzeit", "8 Uhr");
+
+    expect(changed).toHaveBeenCalledExactlyOnceWith("2026-11-03", "2026-11-05", 8, 24);
+  } finally {
+    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await page.viewport(414, 896);
+  }
+});

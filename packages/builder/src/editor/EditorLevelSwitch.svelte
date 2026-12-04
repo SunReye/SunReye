@@ -7,7 +7,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { Button } from "@sunreye/ui/button";
-  import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
+  import ChoicePicker from "../components/choice-picker.svelte";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
@@ -27,6 +27,9 @@
 
   const options = LEVEL_WORDS.map(([each, label]) => [each, label()] as const);
 
+  const choices = options.map(([value, label]) => ({ value, label }));
+  let open = $state(false);
+
   function choose(next: string): void {
     const chosen = LEVEL_WORDS.find(([each]) => each === next)?.[0];
 
@@ -36,30 +39,24 @@
 
 <div class="absolute top-3 left-3 z-10">
   {#if narrow}
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger>
-        {#snippet child({ props })}
-          <Button
-            {...props}
-            variant="ghost"
-            aria-label={m.editor_levels()}
-            class="canvas-chip h-11 gap-1.5 px-3 ring-1 ring-border/60 elevation-1"
-          >
-            {titleOf(level)}
-            <ChevronDown />
-          </Button>
-        {/snippet}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-44" variant="canvas-chip">
-        <DropdownMenu.RadioGroup value={level} onValueChange={choose}>
-          {#each options as [each, text] (each)}
-            <DropdownMenu.RadioItem value={each} closeOnSelect class="min-h-10">
-              {text}
-            </DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+    <Button
+      variant="ghost"
+      aria-label={m.editor_levels()}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      class="canvas-chip h-11 gap-1.5 px-3 ring-1 ring-border/60 elevation-1"
+      onclick={() => (open = true)}
+    >
+      {titleOf(level)}
+      <ChevronDown />
+    </Button>
+    <ChoicePicker
+      label={m.editor_levels()}
+      options={choices}
+      value={level}
+      onchoose={choose}
+      bind:open
+    />
   {:else}
     <Segmented
       canvas

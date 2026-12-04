@@ -1,5 +1,5 @@
 // What lies on the ground, in the inspector (#951, ADR 35): a ground surface's and a fence's finish
-// from their toggles; a car place's loadpoint from the plant's, "Gerät fehlt" while it names none
+// from their select fields; a car place's loadpoint from the plant's, "Gerät fehlt" while it names none
 // of them, its car's colour from a swatch and its body uploaded through the host, its bake after. The controller's
 // own cases are `ground-items.test.ts` and `ground-edits.test.ts`.
 import "../../app.css";
@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Garage, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop, plusAdd, selectChoice } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { gpuOf, inSoftware } from "../../../../../../packages/builder/src/scene/quality.ts";
 
@@ -96,16 +96,16 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test("a ground surface's and a fence's finish from their toggles are saved", async () => {
+test("a ground surface's and a fence's finish from their select fields are saved", async () => {
   await opened();
   await userEvent.click(page.getByRole("button", { name: "Bodenfläche 1" }));
-  await userEvent.click(page.getByRole("radio", { name: "Kies" }));
+  await selectChoice("Belag", "Kies");
 
-  await expect.element(page.getByRole("radio", { name: "Kies" })).toBeChecked();
+  await expect.element(page.getByRole("button", { name: "Belag" })).toHaveTextContent("Kies");
 
   await userEvent.click(page.getByRole("button", { name: "Umgebung", exact: true }));
   await userEvent.click(page.getByRole("button", { name: "Zaun 1" }));
-  await userEvent.click(page.getByRole("radio", { name: "Metall" }));
+  await selectChoice("Material", "Metall");
 
   const saved = await lastSaved();
 
@@ -119,7 +119,7 @@ test("a car place says its device is missing until one of the plant's loadpoints
 
   await expect.element(page.getByText("Gerät fehlt")).toBeVisible();
 
-  await userEvent.click(page.getByRole("radio", { name: "Wallbox Garage" }));
+  await selectChoice("Ladepunkt", "Wallbox Garage");
 
   await expect.element(page.getByText("Gerät fehlt")).not.toBeInTheDocument();
   expect(await lastSaved()).toContain('"device":4');

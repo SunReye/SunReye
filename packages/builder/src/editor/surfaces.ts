@@ -133,7 +133,6 @@ export class Surfaces {
     this.#saving = this.session.shown;
   }
 
-  /** What they show now: another object whenever that changes. */
   get shown(): Shell {
     const shown = this.#shown;
 
@@ -218,28 +217,29 @@ export class Surfaces {
     return "resize";
   }
 
-  /** The rows of the level in force. */
   #listed(): readonly Row[] {
     return this.listing.rows(this.#level);
   }
 
-  /** A value entered: the day, the laying, or an element's number as one undo step. */
-  enter(entry: Entry): void {
-    // A filter that edits nothing takes no value but the day a Save applies from, no edit itself.
-    if ("day" in entry) this.session.day(entry.day);
+  enter(entry: Entry): boolean {
+    if ("day" in entry) {
+      this.session.day(entry.day);
 
-    if ("day" in entry || !edits(this.#reach.picks.filter)) return;
+      return true;
+    }
+
+    if (!edits(this.#reach.picks.filter)) return false;
 
     if ("laying" in entry) {
       this.adding.lay(entry.laying);
       this.#shown = this.#made();
 
-      return;
+      return true;
     }
 
     const operation = this.#measuring.setting(entry);
 
-    if (operation !== undefined) this.#reach.stepped(this.#reach.engine.apply(operation));
+    return operation !== undefined && this.#reach.stepped(this.#reach.engine.apply(operation));
   }
 
   /** The draft taken back: restored is not saved, a step that loads the draft. */

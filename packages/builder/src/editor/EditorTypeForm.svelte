@@ -16,15 +16,17 @@
   }: {
     form: TypeForm<Type>;
     title: string;
-    onmade: (type: Type) => void;
+    onmade: (type: Type) => boolean;
   } = $props();
 
   let values: Record<string, string> = $state({});
   let missing: readonly string[] = $state([]);
+  let refused = $state(false);
 
   function submitted(event: SubmitEvent): void {
     event.preventDefault();
 
+    refused = false;
     const made = form.made(values);
 
     if ("missing" in made) {
@@ -33,9 +35,10 @@
       return;
     }
 
-    values = {};
     missing = [];
-    onmade(made.type);
+    refused = !onmade(made.type);
+
+    if (!refused) values = {};
   }
 </script>
 
@@ -47,8 +50,12 @@
       invalid={missing.includes(field.key)}
       onchange={(value) => {
         values[field.key] = value;
+        refused = false;
       }}
     />
   {/each}
+  {#if refused}
+    <p role="alert" class="text-sm text-destructive">{m.editor_type_check_datasheet()}</p>
+  {/if}
   <Button type="submit" size="sm">{m.editor_type_add()}</Button>
 </form>

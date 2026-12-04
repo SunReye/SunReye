@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { applyChoice } from "../components/choice-picker.harness.ts";
 import "../../app.css";
 import { connect, type Transport } from "../api/core.ts";
 import { haptics } from "@sunreye/ui/haptics";
@@ -109,7 +110,7 @@ test("a point moves under another through a sheet, not a dropdown per row", asyn
   await screen.getByRole("button", { name: "Batterie bearbeiten" }).click();
   await userEvent.fill(screen.getByLabelText("Name"), "Speicher");
   await screen.getByRole("combobox", { name: "Verschieben nach …" }).click();
-  await page.getByRole("option", { name: "Haus" }).click();
+  await applyChoice("Verschieben nach …", "Haus");
   await screen.getByRole("button", { name: "Fertig" }).click();
   await closed(page.getByRole("dialog"));
   await screen.getByRole("button", { name: "Passt so" }).click();
@@ -171,12 +172,15 @@ test.each([
       const sheet = page.getByRole("dialog", { name: "Batterie" });
 
       await expect.element(sheet).toHaveAttribute("data-slot", kind);
+      const parent = sheet.element();
+      const original = parent.getBoundingClientRect();
+
       await sheet.getByRole("combobox", { name: "Verschieben nach …" }).click();
+      await expect.element(page.getByRole("dialog", { name: "Verschieben nach …" })).toBeVisible();
+      expect(parent.getBoundingClientRect().width).toBeCloseTo(original.width, 0);
+      expect(parent.getBoundingClientRect().top).toBeCloseTo(original.top, 0);
 
-      const list = page.getByRole("listbox", { name: "Verschieben nach …" });
-
-      await list.getByRole("option", { name: "Haus" }).click();
-      await closed(list);
+      await applyChoice("Verschieben nach …", "Haus");
 
       await expect.element(sheet).toBeVisible();
       await expect

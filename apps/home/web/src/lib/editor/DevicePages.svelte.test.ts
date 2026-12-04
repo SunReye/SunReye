@@ -5,6 +5,7 @@
 import "../../app.css";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
+import { selectChoice } from "./choice.harness.ts";
 import { render } from "vitest-browser-svelte";
 import EditorModules from "../../../../../../packages/builder/src/editor/EditorModules.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
@@ -84,20 +85,19 @@ test("the menu attaches each optimizer type by its name, and takes one off", asy
 
 test("a module's page attaches an optimizer of a type serving one", async () => {
   const entered = await modulePage({});
-  const optimizer = page.getByRole("group", { name: "Optimierer" });
+  const optimizer = page.getByRole("button", { name: "Optimierer" });
 
-  await expect.element(optimizer.getByRole("radio", { name: "Kein Optimierer" })).toBeChecked();
-  await optimizer.getByRole("radio", { name: "Maker P1" }).click();
+  await expect.element(optimizer).toHaveTextContent("Kein Optimierer");
+  await selectChoice("Optimierer", "Maker P1");
 
   expect(entered).toEqual([{ attach: [15], type: 18 }]);
 });
 
 test("a module's page changes its optimizer's type, or takes it off", async () => {
   const entered = await modulePage({ optimizer: { device: 20, type: 18 } });
-  const optimizer = page.getByRole("group", { name: "Optimierer" });
 
-  await optimizer.getByRole("radio", { name: "Maker Q1" }).click();
-  await optimizer.getByRole("radio", { name: "Kein Optimierer" }).click();
+  await selectChoice("Optimierer", "Maker Q1");
+  await selectChoice("Optimierer", "Kein Optimierer");
 
   expect(entered).toEqual([{ ids: [20], property: "optimizerType", value: 19 }, { detach: 20 }]);
 });
@@ -129,27 +129,23 @@ test("the menu attaches each micro-inverter type by its name, and takes one off"
 test("a module's page offers both kinds of device while it has none", async () => {
   const entered = await modulePage({});
 
-  await page
-    .getByRole("group", { name: "Mikrowechselrichter" })
-    .getByRole("radio", { name: "Maker M1" })
-    .click();
+  await selectChoice("Mikrowechselrichter", "Maker M1");
 
   expect(entered).toEqual([{ attach: [15], type: 21 }]);
-  await expect.element(page.getByRole("group", { name: "Optimierer" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Optimierer" })).toBeVisible();
 });
 
 test("a module's page changes its micro-inverter's type, or takes it off, and offers no optimizer", async () => {
   const entered = await modulePage({ microInverter: { device: 23, type: 21 } });
-  const micro = page.getByRole("group", { name: "Mikrowechselrichter" });
 
-  await micro.getByRole("radio", { name: "Maker N1" }).click();
-  await micro.getByRole("radio", { name: "Kein Mikrowechselrichter" }).click();
+  await selectChoice("Mikrowechselrichter", "Maker N1");
+  await selectChoice("Mikrowechselrichter", "Kein Mikrowechselrichter");
 
   expect(entered).toEqual([
     { ids: [23], property: "microInverterType", value: 22 },
     { detach: 23 },
   ]);
-  expect(page.getByRole("group", { name: "Optimierer" }).elements()).toHaveLength(0);
+  expect(page.getByRole("button", { name: "Optimierer" }).elements()).toHaveLength(0);
 });
 
 test("a module's page says its place in its string, read only, and has no removal of its own", async () => {

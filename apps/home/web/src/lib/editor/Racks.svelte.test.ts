@@ -8,7 +8,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, selectChoice } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { TYPED } from "./modules.harness.ts";
 
@@ -67,8 +67,7 @@ afterEach(async () => {
   await page.viewport(414, 896);
 });
 
-const choice = (group: string, name: string) =>
-  page.getByRole("group", { name: group }).getByRole("radio", { name });
+const choice = (name: string) => page.getByRole("button", { name });
 
 test("a fresh rack field switched to Ost-West takes 10° and a pair's spacing, and back takes the usual again", async () => {
   await opened();
@@ -76,20 +75,20 @@ test("a fresh rack field switched to Ost-West takes 10° and a pair's spacing, a
   const tilt = page.getByRole("textbox", { name: "Neigung der Module", exact: true });
   const spacing = page.getByRole("textbox", { name: "Reihenabstand", exact: true });
 
-  await expect.element(choice("Reihen", "Einzeln")).toBeChecked();
-  await expect.element(choice("Ausrichtung", "Hochkant")).toBeChecked();
+  await expect.element(choice("Reihen")).toHaveTextContent("Einzeln");
+  await expect.element(choice("Ausrichtung")).toHaveTextContent("Hochkant");
   await expect.element(tilt).toHaveValue("15,0");
   await expect.element(spacing).toHaveValue("2,61");
 
-  await userEvent.click(choice("Reihen", "Ost-West"));
+  await selectChoice("Reihen", "Ost-West");
 
-  await expect.element(choice("Reihen", "Ost-West")).toBeChecked();
+  await expect.element(choice("Reihen")).toHaveTextContent("Ost-West");
   await expect.element(tilt).toHaveValue("10,0");
   await expect.element(spacing).toHaveValue("3,77");
 
-  await userEvent.click(choice("Reihen", "Einzeln"));
+  await selectChoice("Reihen", "Einzeln");
 
-  await expect.element(choice("Reihen", "Einzeln")).toBeChecked();
+  await expect.element(choice("Reihen")).toHaveTextContent("Einzeln");
   await expect.element(tilt).toHaveValue("15,0");
   await expect.element(spacing).toHaveValue("2,61");
 });

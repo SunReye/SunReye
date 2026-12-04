@@ -61,9 +61,7 @@ test("on a phone a rack field's inspector level opens in the pulled-up sheet wit
   await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Aufständerung 1" }));
 
-  await expect
-    .element(page.getByRole("group", { name: "Reihen" }).getByRole("radio", { name: "Einzeln" }))
-    .toBeChecked();
+  await expect.element(page.getByRole("button", { name: "Reihen" })).toHaveTextContent("Einzeln");
   await expect
     .element(page.getByRole("textbox", { name: "Reihenabstand", exact: true }))
     .toBeVisible();

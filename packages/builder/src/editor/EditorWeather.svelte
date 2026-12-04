@@ -4,11 +4,9 @@
   opens the layers in a popover with a mouse and a bottom drawer on touch (ADR 21).
 -->
 <script lang="ts">
-  import { buttonVariants } from "@sunreye/ui/button";
-  import * as Popover from "@sunreye/ui/popover";
-  import DrawerSheet from "../components/drawer-sheet.svelte";
+  import { Button } from "@sunreye/ui/button";
+  import ResponsiveSheet from "../components/responsive-sheet.svelte";
   import { m } from "../paraglide/messages.js";
-  import { input } from "../shell/input.svelte.ts";
   import EditorWeatherIcon from "./EditorWeatherIcon.svelte";
   import EditorWeatherLayers from "./EditorWeatherLayers.svelte";
   import type { WeatherShown } from "./time.ts";
@@ -24,30 +22,22 @@
   );
 </script>
 
-<Popover.Root bind:open>
-  <Popover.Trigger
-    aria-label={named}
-    title={named}
-    data-trial={!weather.stored}
-    class={buttonVariants({
-      variant: "ghost",
-      size: "icon",
-      class: ["relative", open && "bg-accent"],
-    })}
-  >
-    <EditorWeatherIcon layers={weather.layers} />
-    {#if !weather.stored}
-      <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"></span>
-    {/if}
-  </Popover.Trigger>
-  {#if input.overlay === "popover"}
-    <Popover.Content side="top" class="w-[min(24rem,90vw)] p-0" variant="canvas-chip">
-      <EditorWeatherLayers {weather} {onweather} />
-    </Popover.Content>
+<Button
+  aria-label={named}
+  aria-haspopup="dialog"
+  aria-expanded={open}
+  title={named}
+  data-trial={!weather.stored}
+  variant="ghost"
+  size="icon"
+  class={["relative", open && "bg-accent"]}
+  onclick={() => (open = true)}
+>
+  <EditorWeatherIcon layers={weather.layers} />
+  {#if !weather.stored}
+    <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"></span>
   {/if}
-</Popover.Root>
-{#if input.overlay === "drawer"}
-  <DrawerSheet bind:open label={m.editor_weather()}>
-    <EditorWeatherLayers {weather} {onweather} />
-  </DrawerSheet>
-{/if}
+</Button>
+<ResponsiveSheet bind:open label={m.editor_weather()} titled picker>
+  <EditorWeatherLayers {weather} {onweather} />
+</ResponsiveSheet>

@@ -7,7 +7,7 @@
 <script lang="ts">
   import Layers from "@lucide/svelte/icons/layers";
   import { Button } from "@sunreye/ui/button";
-  import DrawerSheet from "../components/drawer-sheet.svelte";
+  import ResponsiveSheet from "../components/responsive-sheet.svelte";
   import { m } from "../paraglide/messages.js";
   import EditorBack from "./EditorBack.svelte";
   import EditorChipBar from "./EditorChipBar.svelte";
@@ -51,6 +51,6 @@
 <div class="absolute top-3 right-3 z-10">
   <EditorChipBar groups={[compass, views]} />
 </div>
-<DrawerSheet bind:open label={m.editor_view_bar()} titled>
+<ResponsiveSheet bind:open label={m.editor_view_bar()} titled picker>
   <EditorViewSheet {seen} {onlook} {...sheet} />
-</DrawerSheet>
+</ResponsiveSheet>

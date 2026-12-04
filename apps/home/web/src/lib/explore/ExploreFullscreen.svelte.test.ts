@@ -1,3 +1,4 @@
+import { applyChoice } from "../components/choice-picker.harness.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 // The screen is laid out by the SPA's utilities.
@@ -211,18 +212,17 @@ test("Esc leaves a filled window, after it closed a list open over it", async ()
   await screen.getByRole("radio", { name: "Frei" }).click();
   // A list on the body lies over the filled window, and takes a pick.
   await screen.getByRole("combobox", { name: "Bis Uhrzeit" }).click();
-  await page.getByRole("option", { name: "12 Uhr", exact: true }).click();
-  await closed(page.getByRole("listbox"));
+  await applyChoice("Bis Uhrzeit", "12 Uhr");
   await expect
     .element(screen.getByRole("combobox", { name: "Bis Uhrzeit" }))
     .toHaveTextContent("12 Uhr");
 
   await screen.getByRole("combobox", { name: "Von Uhrzeit" }).click();
-  await expect.element(page.getByRole("listbox")).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Von Uhrzeit" })).toBeVisible();
 
   await userEvent.keyboard("{Escape}");
 
-  await closed(page.getByRole("listbox"));
+  await closed(page.getByRole("dialog", { name: "Von Uhrzeit" }));
   await expect.element(screen.getByRole("button", { name: "Vollbild beenden" })).toBeVisible();
 
   await userEvent.keyboard("{Escape}");

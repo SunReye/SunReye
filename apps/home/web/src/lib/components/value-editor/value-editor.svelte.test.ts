@@ -58,14 +58,8 @@ function editor(
   edit = CHARGE,
   current: number | null = 100,
 ) {
-  // The row it opens beside, at the left edge, so the popover fits the viewport.
-  const anchor = document.createElement("div");
-  anchor.style.cssText = "position: fixed; left: 0; top: 0; width: 8px; height: 8px";
-  document.body.append(anchor);
-
-  // `anchor` is also a mount option, so the props go under `props`.
   return render(ValueEditor, {
-    props: { key: "k", edit, current, anchor, open: true, onapply },
+    props: { key: "k", edit, current, open: true, onapply },
   });
 }
 
@@ -192,14 +186,16 @@ test("without a known value every value is a change", async () => {
     .toHaveTextContent("Übernehmen 0 A");
 });
 
-test("an enumerated setting picks from its list", async () => {
+test("an enumerated setting picks from the wheel", async () => {
   const onapply = vi.fn((_value: number) => Promise.resolve<Outcome>({ kind: "confirmed" }));
   await editor(onapply, MODE, 0);
 
-  const list = page.getByRole("radiogroup", { name: "Betriebsart" });
-  await expect.element(list.getByRole("radio", { name: /Verkauf zuerst/u })).toBeChecked();
+  const wheel = page.getByRole("spinbutton", { name: "Betriebsart" });
 
-  await userEvent.click(list.getByRole("radio", { name: "Eigenverbrauch" }));
+  await expect.element(wheel).toHaveAttribute("aria-valuetext", "Verkauf zuerst");
+  wheel.element().focus();
+  await userEvent.keyboard("{End}");
+  await expect.element(wheel).toHaveAttribute("aria-valuetext", "Eigenverbrauch");
   await userEvent.click(page.getByRole("button", { name: /^Übernehmen/u }));
 
   expect(onapply).toHaveBeenCalledExactlyOnceWith(2);

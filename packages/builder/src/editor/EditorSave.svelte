@@ -32,6 +32,18 @@
 
   let open = $state(false);
 
+  const placement = $derived(
+    compact
+      ? {
+          side: "top" as const,
+          sideOffset: 12,
+          avoidCollisions: false,
+          class:
+            "w-72 max-h-(--bits-floating-available-height) max-w-[calc(100vw-1rem)] gap-2 overflow-y-auto overscroll-contain p-3",
+        }
+      : { class: "w-72 gap-2" },
+  );
+
   /** Why the last Save was not kept: the modules it names, the core's reason, or that it was
    * not reached. */
   const unkept = $derived(
@@ -72,7 +84,7 @@
       </Button>
     {/snippet}
   </Popover.Trigger>
-  <Popover.Content align="end" variant="canvas-chip" class="w-72 gap-2">
+  <Popover.Content align="end" variant="canvas-chip" {...placement}>
     <EditorSaveNotes {view} {unkept} {onact} {onday} />
   </Popover.Content>
 </Popover.Root>

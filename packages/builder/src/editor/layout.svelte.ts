@@ -28,4 +28,4 @@ export const layout = {
 };
 
 /** What stays in view of a pulled-down sheet, in pixels: its handle and the inspector's header. */
-export const PEEK = 76;
+export const PEEK = 92;

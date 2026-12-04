@@ -57,7 +57,7 @@ test("the time slider's calendar is a canvas chip: it does not blur the canvas",
   await page.getByRole("button", { name: /^Datum:/u }).click();
   await expect.element(page.getByRole("grid")).toBeVisible();
 
-  const calendar = document.querySelector('[data-slot="popover-content"]');
+  const calendar = document.querySelector('[data-slot="dialog-content"]');
 
   if (calendar === null) throw new Error("the overlay is not open");
 

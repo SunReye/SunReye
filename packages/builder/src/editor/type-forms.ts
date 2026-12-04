@@ -1,8 +1,5 @@
-// A type entered by hand (ADR 34, #969, #971): no catalogue entry is bundled, so the Modules level
-// takes an optimizer's or a micro-inverter's datasheet field by field. A form is its fields and
-// what makes the type of their values; another kind of type is another form, drawn by the same
-// component.
-import type { MicroInverterType, OptimizerType } from "@sunreye/scene";
+// Datasheet forms use the same fields and parser for all types (ADR 34).
+import type { Datasheet, MicroInverterType, OptimizerType } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 
 /** One field of a form: free text, a number in its unit, or one of its choices. */
@@ -76,6 +73,49 @@ const number = (key: string, label: () => string, unit: string, whole = false): 
 const MAKER: FormField = { key: "maker", label: m.editor_type_maker, kind: "text" };
 
 const MODEL: FormField = { key: "model", label: m.editor_type_model, kind: "text" };
+
+const MODULE_FIELDS: readonly FormField[] = [
+  { key: "name", label: m.editor_type_model, kind: "text" },
+  number("pmax", m.editor_module_pmax, "W"),
+  number("vmp", m.editor_module_vmp, "V"),
+  number("imp", m.editor_module_imp, "A"),
+  number("voc", m.editor_module_voc, "V"),
+  number("isc", m.editor_module_isc, "A"),
+  number("powerCoefficient", m.editor_module_power_coefficient, "%/K"),
+  number("voltageCoefficient", m.editor_module_voltage_coefficient, "%/K"),
+  number("currentCoefficient", m.editor_module_current_coefficient, "%/K"),
+  number("width", m.editor_field_width, "mm"),
+  number("height", m.editor_module_height, "mm"),
+  number("bypassDiodes", m.editor_module_bypass_diodes, "", true),
+];
+
+export const MODULE_FORM: TypeForm<Datasheet> = {
+  fields: MODULE_FIELDS,
+  made: (values) => {
+    const all = readAll(MODULE_FIELDS, values);
+
+    if ("missing" in all) return all;
+
+    const value = (key: string): number => Number(all.read.get(key));
+
+    return {
+      type: {
+        name: String(all.read.get("name")),
+        pmax: value("pmax"),
+        vmp: value("vmp"),
+        imp: value("imp"),
+        voc: value("voc"),
+        isc: value("isc"),
+        powerCoefficient: value("powerCoefficient"),
+        voltageCoefficient: value("voltageCoefficient"),
+        currentCoefficient: value("currentCoefficient"),
+        width: value("width") / 1000,
+        height: value("height") / 1000,
+        bypassDiodes: value("bypassDiodes"),
+      },
+    };
+  },
+};
 
 const MODULES_SERVED: FormField = {
   key: "modulesServed",

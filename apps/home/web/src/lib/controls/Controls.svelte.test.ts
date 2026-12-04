@@ -94,14 +94,18 @@ test("a refused apply names its reason beside the write log link and keeps the e
   });
 
   await screen.getByRole("button", { name: "Work mode 1" }).click();
-  await userEvent.click(page.getByRole("radio", { name: "2" }));
+  const picker = page.getByRole("spinbutton", { name: "Work mode" });
+
+  await picker.click();
+  await userEvent.keyboard("{ArrowUp}");
+  await finish(() => picker.element().getAttribute("aria-valuetext") === "2");
   await userEvent.click(page.getByRole("button", { name: /^Übernehmen/u }));
 
   const alert = page.getByRole("alert");
 
   await expect.element(alert.getByText("Abgelehnt.")).toBeVisible();
   await expect.element(alert.getByRole("link", { name: "Schreibprotokoll" })).toBeVisible();
-  await expect.element(page.getByRole("radiogroup", { name: "Work mode" })).toBeVisible();
+  await expect.element(picker).toBeVisible();
 });
 
 test("a mismatch names the failed step", async () => {
@@ -116,7 +120,11 @@ test("a mismatch names the failed step", async () => {
   });
 
   await screen.getByRole("button", { name: "Work mode 1" }).click();
-  await userEvent.click(page.getByRole("radio", { name: "2" }));
+  const picker = page.getByRole("spinbutton", { name: "Work mode" });
+
+  await picker.click();
+  await userEvent.keyboard("{ArrowUp}");
+  await finish(() => picker.element().getAttribute("aria-valuetext") === "2");
   await userEvent.click(page.getByRole("button", { name: /^Übernehmen/u }));
 
   const alert = page.getByRole("alert");

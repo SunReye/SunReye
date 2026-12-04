@@ -8,7 +8,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type PlantDevice, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
-import { chooseLevel, keepOpening, plusAdd } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, middleOf, plusAdd } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
@@ -107,25 +107,23 @@ test("on a phone the inspector peeks at its header; pulled up it opens and hides
   await expect.element(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
 });
 
-test("the sheet is pulled up by dragging its handle up and down by dragging it down", async () => {
+test("the sheet is pulled up by a mouse drag and closed by clicking its handle", async () => {
   await opened();
 
   const handle = grip().element();
 
-  const drag = (from: number, to: number) => {
-    handle.dispatchEvent(
-      new PointerEvent("pointerdown", { pointerId: 7, clientY: from, bubbles: true }),
-    );
-    handle.dispatchEvent(
-      new PointerEvent("pointerup", { pointerId: 7, clientY: to, bubbles: true }),
-    );
-  };
+  await settle(() => handle.contains(document.elementFromPoint(...middleOf(handle))));
+  const [x, y] = middleOf(handle);
 
-  drag(800, 700);
+  await press("mouse", [
+    [x, y],
+    [x, y - 180],
+    [x, y - 400],
+  ]);
 
   await expect.element(grip()).toHaveAttribute("aria-expanded", "true");
 
-  drag(500, 640);
+  await userEvent.click(grip());
 
   await expect.element(grip()).toHaveAttribute("aria-expanded", "false");
 });

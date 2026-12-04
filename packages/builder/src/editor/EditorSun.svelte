@@ -6,11 +6,9 @@
 -->
 <script lang="ts">
   import SunIcon from "@lucide/svelte/icons/sun";
-  import { Button, buttonVariants } from "@sunreye/ui/button";
-  import * as Popover from "@sunreye/ui/popover";
-  import DrawerSheet from "../components/drawer-sheet.svelte";
+  import { Button } from "@sunreye/ui/button";
+  import ResponsiveSheet from "../components/responsive-sheet.svelte";
   import { m } from "../paraglide/messages.js";
-  import { input } from "../shell/input.svelte.ts";
   import EditorTime from "./EditorTime.svelte";
   import type { TimeAsked, TimeShown } from "./time.ts";
   import { clockOf } from "./zoned.ts";
@@ -33,23 +31,18 @@
     {m.editor_sun_missing()}
   </Button>
 {:else if !time.docked}
-  <Popover.Root bind:open>
-    <Popover.Trigger
-      aria-label="{m.editor_sun()} {clockOf(time.minutes)}"
-      class={buttonVariants({ variant: "ghost", class: ["tabular-nums", open && "bg-accent"] })}
-    >
-      <SunIcon />
-      {clockOf(time.minutes)}
-    </Popover.Trigger>
-    {#if input.overlay === "popover"}
-      <Popover.Content side="top" class="w-[min(32rem,90vw)] p-1" variant="canvas-chip">
-        <EditorTime {time} {ontime} />
-      </Popover.Content>
-    {/if}
-  </Popover.Root>
-  {#if input.overlay === "drawer"}
-    <DrawerSheet bind:open label={m.editor_sun()}>
-      <div class="px-4 pb-2"><EditorTime {time} {ontime} /></div>
-    </DrawerSheet>
-  {/if}
+  <Button
+    aria-label="{m.editor_sun()} {clockOf(time.minutes)}"
+    aria-haspopup="dialog"
+    aria-expanded={open}
+    variant="ghost"
+    class={["tabular-nums", open && "bg-accent"]}
+    onclick={() => (open = true)}
+  >
+    <SunIcon />
+    {clockOf(time.minutes)}
+  </Button>
+  <ResponsiveSheet bind:open label={m.editor_sun()} titled picker>
+    <div class="px-5 pb-2"><EditorTime {time} {ontime} /></div>
+  </ResponsiveSheet>
 {/if}

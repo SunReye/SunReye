@@ -9,6 +9,7 @@ import Portal from "./drawer-portal.svelte";
 import Title from "./drawer-title.svelte";
 import Trigger from "./drawer-trigger.svelte";
 import Root from "./drawer.svelte";
+import { inDrawerContent } from "./content-context.ts";
 
 export {
   Root,
@@ -22,6 +23,7 @@ export {
   Trigger,
   Portal,
   Close,
+  inDrawerContent,
 
   //
   Root as Drawer,

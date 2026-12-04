@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { addOnHouse, chooseLevel, keepOpening } from "./canvas.harness.ts";
+import { addOnHouse, chooseLevel, keepOpening, selectChoice } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -138,12 +138,12 @@ test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dun
   await chooseLevel("Gebäude");
   await addOnHouse("Haustür");
 
-  const light = page.getByRole("group", { name: "Nachtlicht" });
+  const light = page.getByRole("button", { name: "Nachtlicht" });
 
-  await expect.element(light.getByRole("radio", { name: "Automatisch" })).toBeChecked();
-  await userEvent.click(light.getByRole("radio", { name: "Leuchtet" }));
+  await expect.element(light).toHaveTextContent("Automatisch");
+  await selectChoice("Nachtlicht", "Leuchtet");
 
-  await expect.element(light.getByRole("radio", { name: "Leuchtet" })).toBeChecked();
+  await expect.element(light).toHaveTextContent("Leuchtet");
 
   // Back on the Buildings level once the door's page has slid away.
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));

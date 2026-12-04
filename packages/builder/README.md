@@ -153,7 +153,7 @@ The parts with words of their own that screens share with the builder. Loads no 
 
 - `ValueRow`, `DateField`, `DrawerSheet`, `ResponsiveSheet`, `ProblemAlert`.
 - `DrillHeader`, `DrillPush`, `DrillRow`, `DrillGroup`, `Push`.
-- `ValueEditor`.
+- `ValueEditor`, `ChoicePicker`.
 - `input`, `ShellLayout`: the input a page is used with.
 - `answered`, `refusedInline`: the haptic a refusal plays as it lands.
 

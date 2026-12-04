@@ -205,13 +205,14 @@ export class Editor {
     this.#publish();
   }
 
-  /** A value entered in the inspector: an element's number, one undo step, or its foot's day. */
-  enter(entry: Entry): void {
-    if (this.#parts.drag.running) return;
+  enter(entry: Entry): boolean {
+    if (this.#parts.drag.running) return false;
 
     this.#parts.time.stop();
-    this.#parts.surfaces.enter(entry);
+    const entered = this.#parts.surfaces.enter(entry);
     this.#publish();
+
+    return entered;
   }
 
   /** A row of the inspector's list clicked: its object selected as a click on it would. */
@@ -293,7 +294,6 @@ export class Editor {
     return partsOf(this.#parts, this.#pointing.shown, this.results?.state);
   }
 
-  /** Publishes the view state where a part of it changed. */
   #publish(): void {
     this.#published.publish(this.#made());
   }

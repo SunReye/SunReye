@@ -1,5 +1,6 @@
-<!-- The value editor's body (ADR 21): header with rolling digits, wheel or list, apply. -->
+<!-- The value editor's body (ADR 21): header with the pending value, wheel and Apply. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { haptics } from "@sunreye/ui/haptics";
   import { m } from "../../paraglide/messages.js";
   import { getLocale } from "../../paraglide/runtime.js";
@@ -13,7 +14,6 @@
     type Refusal,
     type Refused,
   } from "./editable.ts";
-  import EnumList from "./enum-list.svelte";
   import NumberDigits from "./number-digits.svelte";
   import RollingNumber from "./rolling-number.svelte";
   import TimeWheels from "./time-wheels.svelte";
@@ -24,14 +24,16 @@
     current,
     onapply,
     refusal,
-    compact = false,
+    item,
+    note,
   }: {
     edit: Editable;
     /** The device's value; `null` when unknown. */
     current: number | null;
     onapply: (value: number) => Promise<Outcome>;
     refusal?: Refusal | undefined;
-    compact?: boolean;
+    item?: Snippet<[number]> | undefined;
+    note?: string | undefined;
   } = $props();
 
   // The editor is keyed by its setting; it edits the one it opened with.
@@ -48,8 +50,14 @@
 
   // Numbers.
   const numeric = orig.kind === "number" ? { edit: orig, rows: wheel(orig) } : undefined;
-  const rows = numeric?.rows;
-  const start = numeric ? numeric.rows.index(now ?? numeric.edit.min) : 0;
+  const options = orig.kind === "enum" ? orig.options : undefined;
+  const rows = numeric?.rows ?? (options && { count: options.length, at: (at: number) => at });
+
+  const start = numeric
+    ? numeric.rows.index(now ?? numeric.edit.min)
+    : Math.max(0, options?.findIndex(({ value }) => value === now) ?? 0);
+
+  const marker = now === null ? -1 : (options?.findIndex(({ value }) => value === now) ?? start);
   let index = $state(start);
   let live = $state(start);
 
@@ -63,14 +71,13 @@
   let minute = $state(firstMinute);
   let liveTime = $state({ hour: firstHour, minute: firstMinute * step });
 
-  // Enums.
-  let choice = $state(orig.kind === "enum" ? (now ?? orig.options[0]?.value ?? 0) : 0);
+  const next = $derived(
+    options?.[index]?.value ?? numeric?.rows.at(index) ?? hour * 60 + minute * step,
+  );
 
-  const next = $derived.by(() => {
-    if (rows) return rows.at(index);
-
-    return orig.kind === "time" ? hour * 60 + minute * step : choice;
-  });
+  function rowLabel(value: number): string {
+    return options === undefined ? nf.format(value) : (options[value]?.text ?? "");
+  }
 
   const changed = $derived(next !== now);
 
@@ -121,7 +128,7 @@
   }
 </script>
 
-<div class={["flex flex-col", compact ? "gap-3" : "gap-4"]}>
+<div class="flex flex-col gap-4">
   <header class="flex flex-col items-center gap-1 text-center">
     <span class="text-sm font-medium">{orig.name}</span>
     <span class="text-xs text-muted-foreground tabular-nums">{limits()}</span>
@@ -147,22 +154,23 @@
         </span><RollingNumber value={liveTime.minute} max={59} pad={2} />
       </span>
     {:else}
-      <span class="flex h-[48px] items-center text-2xl font-semibold tracking-tight">
-        {nextText}
+      <span class="flex min-h-12 items-center text-2xl font-semibold tracking-tight wrap-anywhere">
+        {rowLabel(live)}
       </span>
     {/if}
   </header>
 
   <div data-vaul-no-drag>
-    {#if numeric}
+    {#if rows && rows.count > 0}
       <Wheel
-        rows={numeric.rows}
+        {rows}
         bind:index
-        current={now === null ? undefined : numeric.rows.index(now)}
-        format={(value) => nf.format(value)}
-        unit={numeric.edit.unit}
-        ariaLabel={numeric.edit.name}
-        onlive={(p) => (live = Math.max(0, Math.min(numeric.rows.count - 1, p)))}
+        current={marker < 0 ? undefined : marker}
+        format={rowLabel}
+        unit={numeric?.edit.unit ?? ""}
+        {item}
+        ariaLabel={orig.name}
+        onlive={(p) => (live = Math.max(0, Math.min(rows.count - 1, p)))}
       />
     {:else if orig.kind === "time"}
       <TimeWheels
@@ -172,10 +180,10 @@
         bind:minute
         onlive={(h, mm) => (liveTime = { hour: h, minute: mm })}
       />
-    {:else if orig.kind === "enum"}
-      <EnumList name={orig.name} options={orig.options} {now} bind:choice />
     {/if}
   </div>
+
+  {#if note}<p class="text-center text-xs text-muted-foreground">{note}</p>{/if}
 
   <ApplyBar
     nowText={text(now)}

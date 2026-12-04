@@ -48,7 +48,7 @@
     open: boolean;
     onopen: (open: boolean) => void;
     onact: (action: Action) => void;
-    onenter: (entry: Entry) => void;
+    onenter: (entry: Entry) => boolean | void;
     /** A row of a level's list was clicked. */
     onselect: (id: Id) => void;
     /** The pointer is over a row's object, or off it. */

@@ -5,32 +5,25 @@
 <script lang="ts">
   import Rotate3d from "@lucide/svelte/icons/rotate-3d";
   import { Button } from "@sunreye/ui/button";
-  import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
+  import ChoicePicker from "../components/choice-picker.svelte";
   import { m } from "../paraglide/messages.js";
   import { PRESETS } from "./presets.ts";
   import type { Asked } from "./views.ts";
 
+  let open = $state(false);
+  const choices = PRESETS.map(([value, label]) => ({ value, label: label() }));
+
   let { onlook }: { onlook: (asked: Asked) => void } = $props();
 </script>
 
-<DropdownMenu.Root>
-  <DropdownMenu.Trigger>
-    {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="icon" aria-label={m.builder_views()}>
-        <Rotate3d />
-      </Button>
-    {/snippet}
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Content side="top" class="w-44" variant="canvas-chip">
-    {#each PRESETS as [asked, label] (asked)}
-      <DropdownMenu.Item
-        class="min-h-10"
-        onSelect={() => {
-          onlook(asked);
-        }}
-      >
-        {label()}
-      </DropdownMenu.Item>
-    {/each}
-  </DropdownMenu.Content>
-</DropdownMenu.Root>
+<Button
+  variant="ghost"
+  size="icon"
+  aria-label={m.builder_views()}
+  aria-haspopup="dialog"
+  aria-expanded={open}
+  onclick={() => (open = true)}
+>
+  <Rotate3d />
+</Button>
+<ChoicePicker bind:open label={m.builder_views()} options={choices} onchoose={onlook} />

@@ -9,4 +9,10 @@
   }: DrawerPrimitive.RootProps = $props();
 </script>
 
-<DrawerPrimitive.NestedRoot {shouldScaleBackground} bind:open bind:activeSnapPoint {...restProps} />
+<DrawerPrimitive.NestedRoot
+  {shouldScaleBackground}
+  animateParent={false}
+  bind:open
+  bind:activeSnapPoint
+  {...restProps}
+/>

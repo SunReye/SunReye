@@ -1,6 +1,6 @@
 // Properties in the inspector (#944): a building's name typed shows in the Buildings list, a part's
-// roof colour comes from a swatch and its open mark from a tick, a roof face's covering from its
-// toggles. The controller's own cases are `properties.test.ts`.
+// roof colour comes from a swatch and its open mark from a tick, a roof face's covering from a
+// select field. The controller's own cases are `properties.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -118,13 +118,24 @@ test("a part's roof colour from a swatch and its open mark from a tick are saved
   expect(saved).toContain('"open":true');
 });
 
-test("a roof face's covering from its toggles is saved", async () => {
+test("a roof face's covering selected in the desktop value dialog is saved", async () => {
   await opened();
   await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
-  await userEvent.click(page.getByRole("radio", { name: "Schiefer" }));
 
-  await expect.element(page.getByRole("radio", { name: "Schiefer" })).toBeChecked();
+  const covering = page.getByRole("button", { name: "Bedeckung" });
+
+  await covering.click();
+  const dialog = page.getByRole("dialog", { name: "Bedeckung" });
+  const wheel = dialog.getByRole("spinbutton", { name: "Bedeckung" });
+
+  await expect.element(dialog).toHaveAttribute("data-slot", "dialog-content");
+  await wheel.click();
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+  await expect.element(wheel).toHaveAttribute("aria-valuetext", "Schiefer");
+  await dialog.getByRole("button", { name: /^Übernehmen/u }).click();
+
+  await expect.element(covering).toHaveTextContent("Schiefer");
   expect(await lastSaved()).toContain('"covering":"slate"');
 });
 

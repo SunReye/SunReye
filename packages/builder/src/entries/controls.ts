@@ -25,6 +25,8 @@ export { Push } from "../components/drill-in/push.svelte.ts";
 
 export { default as ValueEditor } from "../components/value-editor/value-editor.svelte";
 
+export { default as ChoicePicker } from "../components/choice-picker.svelte";
+
 export { input, type ShellLayout } from "../shell/input.svelte.ts";
 
 export { answered, refusedInline } from "../feedback.ts";
