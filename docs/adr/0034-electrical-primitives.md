@@ -58,6 +58,8 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Optimizer type:* maker, model, modules served (1, 2 or 4), maximum input voltage, input current and input power, maximum output voltage and current, buck or buck and boost, inputs in series or each tracked, efficiency.
 - *Micro-inverter type:* maker, model, modules served, per input its MPPT window, start voltage, maximum voltage and maximum current, AC rating, efficiency, the most on one AC circuit.
 
+**(amended 2026-12-04)** Home bundles optimizer and micro-inverter datasheets through the existing catalogue. The Modules level can also enter a module datasheet by hand using the shared type form. The existing `addType` operation validates all three kinds and copies them into the document.
+
 **Ports.** Only structure refuses: the wrong signal, a second module type in a string, more modules on an optimizer or micro-inverter than its type serves. Every datasheet limit warns and never refuses, as the cold voltage does (ADR 35): the plant may already exist.
 
 **Attaching.** `attach` (module ids, a type) groups the modules in the order given into devices of as many as the type serves, each with its own id. It is refused whole where the count leaves a remainder or a module already has a device. `delete` with a device's id removes it and leaves its modules.

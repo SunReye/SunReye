@@ -1,0 +1,26 @@
+{
+  "source": {
+    "title": "TS4-A-O (725 W)",
+    "revision": "002-00216-00 Rev. 1.0 (2025-04-18)",
+    "url": "https://rocksolar.ca/cdn/shop/files/TigoTS4-A-O__725W__20250418-EN_Datasheet.pdf",
+    "note": "Input current is Isc. Tigo describes output voltage as bounded by module Voc, so the model uses buck conversion with the 80 V module limit as its ceiling."
+  },
+  "optimizers": [
+    {
+      "optimizer": {
+        "maker": "Tigo",
+        "model": "TS4-A-O (725 W, 22 A Isc)",
+        "makerCountry": "US",
+        "modulesServed": 1,
+        "maxInputVoltage": 80,
+        "maxInputCurrent": 22,
+        "maxInputPower": 725,
+        "maxOutputVoltage": 80,
+        "maxOutputCurrent": 16,
+        "conversion": "buck",
+        "inputs": "tracked",
+        "efficiency": 99.6
+      }
+    }
+  ]
+}

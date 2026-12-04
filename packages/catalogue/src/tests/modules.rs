@@ -96,7 +96,42 @@ fn every_bundled_sheet_loads_and_names_its_datasheet() {
     let sheets = bundled().unwrap();
     let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/modules")).unwrap();
 
-    assert_eq!(sheets.len(), files.count());
+    let devices = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/devices"))
+        .map_or(0, Iterator::count);
+
+    assert_eq!(sheets.len(), files.count() + devices);
+    assert!(
+        sheets
+            .iter()
+            .flat_map(|s| &s.optimizers)
+            .any(|e| e.optimizer.model == "SUN2000-450W-P2")
+    );
+    for (model, amps, output, watts) in [
+        ("TS4-A-O (700 W, 20 A Isc)", 20.0, 15.0, 700.0),
+        ("TS4-A-O (725 W, 22 A Isc)", 22.0, 16.0, 725.0),
+    ] {
+        let tigo = sheets
+            .iter()
+            .flat_map(|s| &s.optimizers)
+            .map(|entry| &entry.optimizer)
+            .find(|t| t.maker == "Tigo" && t.model == model)
+            .unwrap_or_else(|| panic!("missing Tigo {model}"));
+
+        assert_eq!(
+            (
+                tigo.max_input_current,
+                tigo.max_output_current,
+                tigo.max_input_power
+            ),
+            (amps, output, watts)
+        );
+    }
+    assert!(
+        sheets
+            .iter()
+            .flat_map(|s| &s.micro_inverters)
+            .any(|e| e.micro_inverter.model == "HMS-800-2T")
+    );
 
     assert!(
         sheets

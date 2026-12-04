@@ -8,6 +8,7 @@
 !packages/catalogue/Cargo.toml
 !packages/catalogue/src/
 !packages/catalogue/modules/
+!packages/catalogue/devices/
 !profiles/
 !apps/home/web/build/
 **/target/

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Invalid, Sheet};
 
-/// The sheets, one per maker's datasheet, as `modules/` holds them at build time.
+/// The sheets, one per maker's datasheet.
 const BUNDLED: &[&str] = &[
     include_str!("../modules/aiko-neostar-2s-plus-mah54db.json"),
     include_str!("../modules/ja-solar-deepblue-4-0-jam54d40-gb.json"),
@@ -22,6 +22,10 @@ const BUNDLED: &[&str] = &[
     include_str!("../modules/longi-hi-mo-x6-explorer-lr5-54htb.json"),
     include_str!("../modules/longi-hi-mo-x6-explorer-lr5-54hth.json"),
     include_str!("../modules/trina-solar-vertex-s-plus-neg9r-28.json"),
+    include_str!("../devices/huawei-sun2000-450w-p2-600w-p.json"),
+    include_str!("../devices/hoymiles-hms-2t-eu.json"),
+    include_str!("../devices/tigo-ts4-a-o-700w.json"),
+    include_str!("../devices/tigo-ts4-a-o-725w.json"),
 ];
 
 /// A PV module model's datasheet values.

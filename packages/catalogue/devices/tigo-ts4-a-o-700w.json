@@ -1,0 +1,26 @@
+{
+  "source": {
+    "title": "TS4-A-O (700 W)",
+    "revision": "002-00143-00 Rev. 1.4 (2023-11-29)",
+    "url": "https://assets-global.website-files.com/5fad551d7419c7a0e9e4aba4/6570a210b20fedb13c961e2b_002-00143-00%201.4%20TS4-A-O%20datasheet%2020231129%20EN.pdf",
+    "note": "Input current is Isc. Tigo describes output voltage as bounded by module Voc, so the model uses buck conversion with the 80 V module limit as its ceiling."
+  },
+  "optimizers": [
+    {
+      "optimizer": {
+        "maker": "Tigo",
+        "model": "TS4-A-O (700 W, 20 A Isc)",
+        "makerCountry": "US",
+        "modulesServed": 1,
+        "maxInputVoltage": 80,
+        "maxInputCurrent": 20,
+        "maxInputPower": 700,
+        "maxOutputVoltage": 80,
+        "maxOutputCurrent": 15,
+        "conversion": "buck",
+        "inputs": "tracked",
+        "efficiency": 99.6
+      }
+    }
+  ]
+}

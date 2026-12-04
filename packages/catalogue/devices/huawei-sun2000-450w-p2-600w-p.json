@@ -1,0 +1,42 @@
+{
+  "source": {
+    "title": "Smart Module Controller SUN2000-450W-P2/SUN2000-600W-P",
+    "revision": "01-202411",
+    "url": "https://solar.huawei.com/admin/asset/v1/pro/view/f288ad045bc345458c5f46fdb277b4a4.pdf",
+    "note": "Weighted efficiency and rated DC input power. Buck conversion as described in Huawei’s Smart Module Controller White Paper (https://solar.huawei.com/admin/asset/v1/pro/view/a916e893a9f34d6bbd0d0ec630452a1c.pdf)."
+  },
+  "optimizers": [
+    {
+      "optimizer": {
+        "maker": "Huawei",
+        "model": "SUN2000-450W-P2",
+        "makerCountry": "CN",
+        "modulesServed": 1,
+        "maxInputVoltage": 80,
+        "maxInputCurrent": 14.5,
+        "maxInputPower": 450,
+        "maxOutputVoltage": 80,
+        "maxOutputCurrent": 15,
+        "conversion": "buck",
+        "inputs": "tracked",
+        "efficiency": 99
+      }
+    },
+    {
+      "optimizer": {
+        "maker": "Huawei",
+        "model": "SUN2000-600W-P",
+        "makerCountry": "CN",
+        "modulesServed": 1,
+        "maxInputVoltage": 80,
+        "maxInputCurrent": 14.5,
+        "maxInputPower": 600,
+        "maxOutputVoltage": 80,
+        "maxOutputCurrent": 15,
+        "conversion": "buck",
+        "inputs": "tracked",
+        "efficiency": 99
+      }
+    }
+  ]
+}

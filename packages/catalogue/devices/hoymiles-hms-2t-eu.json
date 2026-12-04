@@ -1,0 +1,66 @@
+{
+  "source": {
+    "title": "HMS-600/700/800/900/1000-2T Microinverter Datasheet",
+    "revision": "V202402 (EU)",
+    "url": "https://www.hoymiles.com/uploadfile/1/202506/3e58c1d079.pdf",
+    "note": "EU 230 V models. Branch counts are the datasheet’s 2.5 mm² figures and peak efficiency is used."
+  },
+  "microInverters": [
+    {
+      "microInverter": {
+        "maker": "Hoymiles",
+        "model": "HMS-800-2T",
+        "makerCountry": "CN",
+        "modulesServed": 2,
+        "inputs": [
+          {
+            "mpptMinVoltage": 16,
+            "mpptMaxVoltage": 60,
+            "startVoltage": 22,
+            "maxVoltage": 65,
+            "maxCurrent": 14
+          },
+          {
+            "mpptMinVoltage": 16,
+            "mpptMaxVoltage": 60,
+            "startVoltage": 22,
+            "maxVoltage": 65,
+            "maxCurrent": 14
+          }
+        ],
+        "tracking": "tracked",
+        "acRating": 800,
+        "efficiency": 96.7,
+        "maxOnCircuit": 7
+      }
+    },
+    {
+      "microInverter": {
+        "maker": "Hoymiles",
+        "model": "HMS-1000-2T",
+        "makerCountry": "CN",
+        "modulesServed": 2,
+        "inputs": [
+          {
+            "mpptMinVoltage": 16,
+            "mpptMaxVoltage": 60,
+            "startVoltage": 22,
+            "maxVoltage": 65,
+            "maxCurrent": 16
+          },
+          {
+            "mpptMinVoltage": 16,
+            "mpptMaxVoltage": 60,
+            "startVoltage": 22,
+            "maxVoltage": 65,
+            "maxCurrent": 16
+          }
+        ],
+        "tracking": "tracked",
+        "acRating": 1000,
+        "efficiency": 96.5,
+        "maxOnCircuit": 5
+      }
+    }
+  ]
+}
