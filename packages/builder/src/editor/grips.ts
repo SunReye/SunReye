@@ -154,7 +154,7 @@ export class Grips {
 
     if (id === undefined || ids.length > 1 || building === undefined) return undefined;
 
-    const on = stoodOn(this.#engine, building, id);
+    const on = stoodOn(this.#engine, building, id, this.#picks.known.onFace);
 
     return on && handles && following(on, folded, handles);
   }

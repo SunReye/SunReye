@@ -171,7 +171,7 @@ function eaveHandle({ building, places, level: y }: Lined, part: Id, height: num
   return [{ handle: "eaveHeight", id: part, building, at: [middle(0), y, middle(1)], height }];
 }
 
-function partHandles({ building, all }: Stood, part: Id, reading: Reading): Sizer[] {
+function partHandles({ building, all, onFace }: Stood, part: Id, reading: Reading): Sizer[] {
   const value = reading.derived.get(part);
 
   const lined: Lined = {
@@ -182,7 +182,8 @@ function partHandles({ building, all }: Stood, part: Id, reading: Reading): Size
     level: eavesOf(reading, part),
   };
 
-  const sides = sidesOf(lined);
+  // A dormer's wall line is no handle: the engine would size its whole building by it (#955).
+  const sides = onFace.has(part) ? [] : sidesOf(lined);
 
   return [
     ...edgeHandles(lined, sides),
@@ -192,6 +193,7 @@ function partHandles({ building, all }: Stood, part: Id, reading: Reading): Size
   ];
 }
 
-/** Resize's handles on `stood`: each of its parts'. */
+/** Resize's handles on `stood`: each of its parts'. A part on a roof face has only its pitch and
+ * eave-height handles. */
 export const sizers = (stood: Stood): Sizer[] =>
   [...stood.parts].flatMap(([part, reading]) => partHandles(stood, part, reading));

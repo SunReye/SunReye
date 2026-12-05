@@ -167,8 +167,8 @@ export function footprintOf(
   engine: Pick<Engine, "read">,
   building: Id,
 ): readonly [number, number] | undefined {
-  const stood = stoodOn(engine, building, building);
   // Only its sides are wanted: no part is asked whether it stands on a face.
+  const stood = stoodOn(engine, building, building, () => false);
   const measured = stood && measuredOn(stood, { id: building, kind: "building" }, () => false);
   const { length, width } = measured?.measured ?? {};
 
@@ -181,13 +181,10 @@ function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | unde
   if (one !== undefined && isOnGround(one.kind)) return grounded(engine, one.id);
 
   const building = one && picks.known.buildingOf(one.id);
-  const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
+  const { onFace } = picks.known;
 
-  const onFace = (part: Id): boolean => {
-    const standing = picks.known.elementOf(part)?.standing;
-
-    return standing !== undefined && standing !== "ground" && "face" in standing;
-  };
+  const stood =
+    one && building !== undefined ? stoodOn(engine, building, one.id, onFace) : undefined;
 
   return one && stood && measuredOn(stood, one, onFace);
 }

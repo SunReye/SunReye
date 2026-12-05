@@ -125,6 +125,13 @@ export class Known {
   /** Whether `id` is in no part, as an equipment object on the ground is, which Rotate turns. */
   readonly partless = (id: Id): boolean => this.elementOf(id)?.part === undefined;
 
+  /** Whether `id` is a part standing on a roof face, as a dormer. */
+  readonly onFace = (id: Id): boolean => {
+    const standing = this.elementOf(id)?.standing;
+
+    return standing instanceof Object && "face" in standing;
+  };
+
   /** The building `id` is, or is of. */
   buildingOf(id: Id): Id | undefined {
     return this.elementOf(id)?.building;

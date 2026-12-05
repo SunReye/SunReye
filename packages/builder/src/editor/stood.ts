@@ -13,10 +13,18 @@ export interface Stood {
   readonly parts: ReadonlyMap<Id, Reading>;
   /** The building itself is selected: its lines without a part are its shape too. */
   readonly whole: boolean;
+  /** The parts read that stand on a roof face, as a dormer: their wall line sizes no building. */
+  readonly onFace: ReadonlySet<Id>;
 }
 
-/** The reading of `id`, a building or a part of `building`; none where the engine reads neither. */
-export function stoodOn(engine: Pick<Engine, "read">, building: Id, id: Id): Stood | undefined {
+/** The reading of `id`, a building or a part of `building`; none where the engine reads neither.
+ * `onFace` tells a part standing on a roof face. */
+export function stoodOn(
+  engine: Pick<Engine, "read">,
+  building: Id,
+  id: Id,
+  onFace: (part: Id) => boolean,
+): Stood | undefined {
   const all = engine.read([building]);
   const own = id === building ? all : engine.read([id]);
 
@@ -30,7 +38,9 @@ export function stoodOn(engine: Pick<Engine, "read">, building: Id, id: Id): Sto
     if (reading !== undefined && !("refused" in reading)) parts.set(part, reading);
   }
 
-  return { building, all, parts, whole: id === building };
+  const riding = new Set([...parts.keys()].filter((part) => onFace(part)));
+
+  return { building, all, parts, whole: id === building, onFace: riding };
 }
 
 /** `kept` with what `changed` says of the elements it holds, less those `deleted`. */
